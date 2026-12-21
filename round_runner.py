@@ -145,7 +145,10 @@ class _Tee:
 
 def collection_phase(win, cfg):
     import sys
+    import os
     real = sys.stdout
+    if real is None:                       # windowed .exe has no console: write to nowhere (log file still works)
+        real = open(os.devnull, "w")
     sys.stdout = _Tee(real)
     try:
         return _collection_phase_inner(win, cfg)
