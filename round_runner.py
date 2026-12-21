@@ -50,6 +50,45 @@ def ensure_bag(win):
     return None
 
 
+# ---- stray left-side panel (for example "Nine blessing"): closed by its X button at the top left ----
+_LEFT_X_B64 = "iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAIAAAACtmMCAAAFBElEQVRIDW3B32+VdwHH8ffn+7TnFHrOefpwWi0MNnSbkvgHzG0m7m4mRpRBZDf+WDILGQhMJoN5sZhoiInzQrMYE+PNkjovDL+F1iEUtgnYUha9wAgVAo7I8EIpHk7P83w/nnPaTjZ9vZQNZdHMEx2mQywwYNok3mfAbYABG7AhCUHZ0DJjjOkQH2YDBiSxyAYM2KbLbZCEoIHBTJLbQHRI3MvGNh2SaDNgwIBtuiTmaWAwA4K04r4Va7/w+ddeG709O2s6xALbzJNos+nq769s3rTp9V/98saNG7aLGG00MJgZBNu3b1uzZs2lixdf+fFPHA2mQ2AEpksSboMg7Xlxd63af/bcH369b59tupQOZoCgVquOjIw8uGrVpZmZn/38F7dnb9MhMB9kqFWrO7Ztr1UrZ86eO3DoYLPZZIE0MJgBEjYhhF0vPP/QQw/OzFz74Y9eaTabIDAfVCqVdu54ftmyZScmJg4ePiTuJaX1TEIimrZqpbL1uU1rPvmp6QvvvPrTV1utFveQKJf7tm/9Zv/SpecmJ4+Njzebd7mXpLSeSbSZBX3l8s4dOx5++BNHx44e+c3R2dlZA0aiVqtu27qtVOo9c+bskWNHY1EYBAbRJgWU1geQhG0Wqa9cfmnXtz/+sdUXL/31e3u/H4sIJIn2vLi7Wq2Njx/73cSpWBR0mQ6BJITS+gD/w1Dp73/mq1955JHHjp88PjU5Va1UNm5Y/+9mPv7bsVOnTzfn5gCB6RBSAGNQWh8AJBljbIwxiCQkP9i7N62lV69cGhwcMsnJUxP7D+ynyywQqIMYQSitZ+A2hI2QxDzDZx57/JmvfX1u7u7s7J2p6fNvv/37K1evAAaxSAoiGkybastSSbRJAmMsMGB4/NOPPvvsN27deu/s2TNFjNMXLszMzNBlOgQhhGhjgwCl9QEkDAIj0WWbJAnfffnlvvKSw0cOf+Sjw5VK5W6zMTo6WkRj0yUJsM08SWk9Q2AQ2HRJ1Gq1HVu2NBp3z1+Y/vOly3Nzc0989olaWrt58+9jY2ONRiMaTAiK7hCiTSgbygyYecZAuVTes2v3v/75j5NvvjU5dd4xAiGEjV/euHLlyqtXr+4/uD9v5YDtaAtCCEmShBCUDmZigQG7XC6/8K2dlUr18OGDU9Pn79xpgOnqW7Jk/bqnhoaGrl27dvDQIcfCWApJkgDGbUrrGQKDwK5Wa5tHRsql3qnz0+NvjMci5kUBmAW9vb3r1z21Yvnyd2+8e/TYsWazaSxotXKknp5EaT1DYJCl8J3de5qNO+/88U9vnDhBLFpFxAbMf5VKpac3bHjg/lV/u3Fz9PXRvMiDgnEsYk9PorSeITDVamX7luf6llYmTk2cnJiYa7US0cqjscB0CNEmBtLaurVr71t5//Xr1/cd2NdoNGy3Wnmp1KO0niEwm0dGhoeXnzp9+viJ44BAopUXdAkMksqlEmBb4ktfXDc8PHz58l/GxsYRtvO8UFrPEJjly4dXP7B6cmpyrtXChECMjjEahIwBSeVSydgx5kVRLvV97sknT7/15q33biVJUAdK6xkCmy7TZUIgdphFhqQtBEkxFnle2CDeJ1BbWs8QGDBdBkwIFEW0WWRDqbcXDOR5EW0M4kOU1jMENosMmBDIi4gNmAWl3p6iKEIIeV6Y/09pPUPGtJkOgSRwnkcwXQZJPUlo5UVPEmJ0BwsEZsF/AHAbgyN79SgyAAAAAElFTkSuQmCC"
+
+
+def _left_x_template():
+    import base64
+    data = np.frombuffer(base64.b64decode(_LEFT_X_B64), dtype=np.uint8)
+    return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
+
+
+def close_left_panel(win):
+    """If a full-height panel (Nine blessing, buffs ...) is open on the left, click its X (top left). Returns True
+    when nothing is open at the end. Only clicks when the X is recognised with a high score."""
+    tpl = _left_x_template()
+    base = win.width / 1280.0
+    for _ in range(3):
+        img = capture_window(win)
+        h, w = img.shape[:2]
+        x0, y0 = 0, int(h * 0.03)
+        region = cv2.cvtColor(img[y0: int(h * 0.20), 0: int(w * 0.14)], cv2.COLOR_BGR2GRAY)
+        best = (0.0, 0, 0)
+        for k in (0.8, 0.9, 1.0, 1.1, 1.25):
+            s = base * k
+            t = cv2.resize(tpl, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
+            if t.shape[0] >= region.shape[0] or t.shape[1] >= region.shape[1]:
+                continue
+            res = cv2.matchTemplate(region, t, cv2.TM_CCOEFF_NORMED)
+            _, score, _, loc = cv2.minMaxLoc(res)
+            if score > best[0]:
+                best = (float(score), x0 + loc[0] + t.shape[1] // 2, y0 + loc[1] + t.shape[0] // 2)
+        if best[0] < 0.80:
+            return True
+        H.log("a left panel is open -> closing it (X score %.2f)" % best[0])
+        D.real_click(win, win.left + best[1], win.top + best[2])
+        time.sleep(1.0)
+    img = capture_window(win)
+    return False
+
+
 def close_collection(win):
     """ESC only steps back inside the collection (it does NOT close it from the list), so click the X button
     at the top right (found on the real screen: 95.7% across, 9% down)."""
@@ -283,6 +322,7 @@ def buy_scrolls(win, cfg):
 
 def run_round(win, cfg):
     H.log("=== round start ===")
+    close_left_panel(win)
     outcome = "skipped"
     if cfg.get("enhance", True):
         outcome = "fail"
@@ -292,6 +332,7 @@ def run_round(win, cfg):
                 break
             H.log("collection phase failed (attempt %d of 3) -> trying again" % (attempt + 1))
             close_collection(win)
+            close_left_panel(win)
             time.sleep(1.0)
         if outcome == "need_scrolls":
             if buy_scrolls(win, cfg) == "B":
@@ -302,6 +343,7 @@ def run_round(win, cfg):
         if failed:
             H.log("collection failed -> dismantling anyway, but WITHOUT collection-registrable items")
             close_collection(win)
+        close_left_panel(win)
         res = dismantle_phase(win, cfg, include_collectable=(not failed) and bool(cfg.get("dismantle_leftovers", True)))
         H.log("dismantle result: %s" % res)
     H.log("=== round end (collection: %s) ===" % outcome)

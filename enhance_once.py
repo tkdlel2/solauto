@@ -90,17 +90,27 @@ def press_at(win, frac, pause=0.8):
 
 
 def open_collection(win):
+    """Open the collection from the main menu. The menu button TOGGLES the menu, so look for the collection icon
+    first (menu already open?) and only then press the button; retry a few times so that a menu that was
+    open (and got closed by our click) is opened again."""
     if collection_is_open(win):
         return True
     s = win.width / REF_W
-    click_at(win, int(win.width - MENU_BTN[0] * s), int(MENU_BTN[1] * s))
-    for _ in range(6):
-        time.sleep(0.5)
+    found = False
+    for _try in range(3):
         x, y, score = find_collection_icon(capture_window(win), win)
+        if score < 0.70:
+            click_at(win, int(win.width - MENU_BTN[0] * s), int(MENU_BTN[1] * s))
+            for _ in range(6):
+                time.sleep(0.5)
+                x, y, score = find_collection_icon(capture_window(win), win)
+                if score >= 0.70:
+                    break
         if score >= 0.70:
             click_at(win, x, y)
+            found = True
             break
-    else:
+    if not found:
         cv2.imwrite("debug_menu.png", capture_window(win))
         print("Menu/collection icon not found. Saved debug_menu.png")
         return False
