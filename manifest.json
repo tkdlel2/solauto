@@ -1,0 +1,23 @@
+{
+ "files": {
+  "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
+  "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
+  "enhance_loop.py": "3169936df2e285d35316ec06003496872d7175903f8bc0e4efc22670b3fe1d8a",
+  "enhance_once.py": "eafeb01d6b48f2bf1c27feef0111fdd18c32d49e8cebc49ff50dbcceb6cde044",
+  "helpdesk.py": "5c049a6f87fc83045d9dcb7b8cb656a11773d2190ca8e0a3718064f4f9f99b5a",
+  "launcher.py": "3d28b083339b59562868d3f1c4985953dc093203288ad4c85da83b4870e0bac6",
+  "nav_test.py": "61be725ddfb02f5844e5e0bd04c25a71ad5e55d32593cf4fbc2e0d8172d74044",
+  "priority_stats.txt": "1e68057d1bfa8f9814ec38b7e3e3aad9799b577ce34a8f1f0bf991fca2ac39dd",
+  "register_all.py": "d2737885d3c316909af2acac04da428fc0a1a632b504111f557357de0898b752",
+  "round_runner.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
+  "updater.py": "f11d541b4f34549593f3c052d7a5903a2b2b3248cf28deec566910ee889006d0",
+  "keywords/ex_magic.png": "21f459c13bc910ba1590ba069d9b447ff313f67b02fba8943e7f2fa5ea464878",
+  "keywords/ex_melee.png": "d8c3c3c8ed76e135bb1b4ff8a9317c1c522ec4cb9f82a7e7a79f5da5c90efa74",
+  "keywords/ex_pvp.png": "88406b13382ea21dd3195bb6fd4686bb933d34935fba2befa8725839dd4d030a",
+  "keywords/kw_damage.png": "26e439d6a681565262ff9eb8f6a12eb34f674981f997c370429b5b70870417d6",
+  "keywords/kw_defense.png": "13211a5f7e9e63d1135006e34570f5c26a0450b44f0b3faf1408910d5d058aae",
+  "keywords/kw_recovery.png": "e206bb75688891c8b68720b3018c5f070a96ba1f083c030d4dacd3c97cbeb627",
+  "keywords/kw_reduction.png": "be3b500172c8f0b7ad08e67c2d02d6dc40f679c48c2e705f77380b1b9af452c3",
+  "priority/priority_01.png": "4d44cc0dd61e85f5011d639182ee013675e0d20b916fa750a1892f54c808bc95"
+ }
+}

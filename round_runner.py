@@ -1,0 +1,306 @@
+"""round_runner.py - ONE round: register/enhance in the collection, then auto-dismantle the bag.
+The launcher reloads this file before every round, so edits take effect without restarting."""
+import time
+
+import cv2
+import numpy as np
+import pyautogui
+
+from bot import capture_window
+import helpdesk as H
+import register_all as RA
+import nav_test as NT
+import enhance_once as EO
+import enhance_loop as EL
+import dismantle_once as D
+import importlib
+
+
+# ------------------------------------------------------------------ helpers
+
+def _bag_found(img):
+    return D.find(img, "AUTO", D.BOTTOM) is not None or D.find(img, "MULTI", D.BOTTOM) is not None
+
+
+def ensure_bag(win):
+    """Open the bag. A plain quick key press is ignored by the game, so hold the key; if that fails click the
+    bag icon at the top right (90.6% across, 9% down). Returns the screenshot with the bag, or None."""
+    img = capture_window(win)
+    if _bag_found(img):
+        return img
+    for method in ("key", "icon", "key"):
+        before = capture_window(win)
+        D.focus_game(win)
+        if method == "key":
+            pyautogui.keyDown("i"); time.sleep(0.15); pyautogui.keyUp("i")
+        else:
+            D.real_click(win, win.left + int(0.906 * win.width), win.top + int(0.090 * win.height))
+        for _ in range(3):
+            time.sleep(0.8)
+            img = capture_window(win)
+            if _bag_found(img):
+                return img
+        changed = float(np.abs(img.astype(int) - before.astype(int)).mean())
+        H.log("ensure_bag: %s did not show the bag (screen change %.1f)" % (method, changed))
+        if changed > 15:
+            # something opened but it is not the bag we know: stop here instead of toggling it away
+            cv2.imwrite("dis_0_bag.png", img)
+            return None
+    cv2.imwrite("dis_0_bag.png", img)
+    return None
+
+
+def close_collection(win):
+    """ESC only steps back inside the collection (it does NOT close it from the list), so click the X button
+    at the top right (found on the real screen: 95.7% across, 9% down)."""
+    for _ in range(4):
+        if not NT.collection_is_open(win):
+            return True
+        D.real_click(win, win.left + int(0.957 * win.width), win.top + int(0.090 * win.height))
+        time.sleep(1.3)
+    return not NT.collection_is_open(win)
+
+
+def read_settings(img):
+    """Reads the checkboxes of the Auto-register settings window. None = window not found."""
+    row = D.find(img, "ROW", D.DIALOG, 0.70)
+    if row is None:
+        return None
+    s = row["scale"]
+    a = img.astype(int)
+    out = {}
+    for name, (dx, dy, want) in D.BOXES.items():
+        cx = int(row["x"] + dx * s)
+        cy = int(row["cy"] + dy * s)
+        h = max(4, int(7 * s))
+        r = a[cy - h: cy + h, cx - h: cx + h]
+        gold = int(((r[:, :, 2] > 140) & (r[:, :, 2] - r[:, :, 0] > 45)).sum())   # gold tick; 0 when unchecked
+        out[name] = {"checked": gold >= 4, "want": want, "x": cx, "y": cy}
+    return out
+
+
+def wrong_boxes(settings):
+    return [n for n, v in settings.items() if v["checked"] != v["want"]]
+
+
+def leave_multi_mode(win):
+    img = capture_window(win)
+    if D.find(img, "AUTO", D.BOTTOM) is None:
+        return
+    dis = D.find(img, "DIS", D.BOTTOM)
+    if dis is None:
+        return
+    x = dis["cx"] + D.X_OFFSET_FROM_DIS * dis["scale"]
+    px, py = D.pos(win, x, dis["cy"])
+    D.real_click(win, px, py)
+    time.sleep(1.0)
+
+
+def close_bag_if_open(win):
+    img = capture_window(win)
+    if D.find(img, "MULTI", D.BOTTOM) is not None:
+        D.focus_game(win)
+        pyautogui.press("i")
+        time.sleep(1.0)
+
+
+# ------------------------------------------------------------------ phases
+
+def _collection_phase_inner(win, cfg):
+    EO.win_global = win
+    EL.CONFIRM_ENHANCE = bool(cfg.get("confirm_enhance", False))
+    EO.MAX_LEVEL = int(cfg.get("max_enhance_level", 5))
+    H.status("collection: opening")
+    if not EO.open_collection(win):
+        H.log("could not open the collection screen")
+        return "fail"
+    budget = int(cfg.get("max_actions_per_round", 40))
+    outcome = "done"
+    for idx, name in ((1, "Unengraved tab"), (2, "Engraved tab")):
+        H.status("collection: " + name)
+        result, budget = EL.work_tab(win, idx, name, budget)
+        H.log("%s -> %s" % (name, result))
+        if result in ("fail", "need_scrolls", "limit"):
+            outcome = result
+            break
+    close_collection(win)
+    return outcome
+
+
+class _Tee:
+    def __init__(self, real):
+        self.real = real
+    def write(self, t):
+        self.real.write(t)
+        t = t.strip()
+        if t:
+            try:
+                with open("bot_log.txt", "a", encoding="utf-8") as f:
+                    f.write("    | " + t + "\n")
+            except Exception:
+                pass
+    def flush(self):
+        self.real.flush()
+
+
+def collection_phase(win, cfg):
+    import sys
+    real = sys.stdout
+    sys.stdout = _Tee(real)
+    try:
+        return _collection_phase_inner(win, cfg)
+    finally:
+        sys.stdout = real
+
+
+def dismantle_phase(win, cfg, include_collectable=False):
+    """Fully automatic multi-dismantle of Normal+Advanced items (never touches collection-registrable items)."""
+    H.status("dismantle: opening the bag")
+    img = ensure_bag(win)
+    if img is None:
+        H.log("dismantle: the bag could not be opened")
+        return "fail"
+
+    if D.find(img, "AUTO", D.BOTTOM) is None:
+        multi = D.find(img, "MULTI", D.BOTTOM)
+        if multi is None:
+            return "fail"
+        D.real_click(win, *D.pos(win, multi["cx"], multi["cy"]))
+        time.sleep(1.2)
+        img = capture_window(win)
+    auto = D.find(img, "AUTO", D.BOTTOM)
+    if auto is None:
+        H.log("dismantle: multi mode did not open")
+        cv2.imwrite(H.p("debug_multi.png"), img)
+        return "fail"
+
+    D.real_click(win, *D.pos(win, auto["cx"], auto["cy"]))
+    time.sleep(1.2)
+    img = capture_window(win)
+    settings = read_settings(img)
+    if settings is None:
+        H.log("dismantle: settings window not found")
+        cv2.imwrite(H.p("debug_settings.png"), img)
+        leave_multi_mode(win)
+        return "fail"
+
+    # sanity: if neither Normal nor Advanced looks checked the reading itself is unreliable -> touch nothing
+    if not settings["Normal"]["checked"] and not settings["Advanced"]["checked"]:
+        H.log("dismantle: cannot read the checkboxes reliably -> NOT dismantling")
+        cv2.imwrite(H.p("debug_settings.png"), img)
+        leave_multi_mode(win)
+        return "fail"
+    # only the 'collection-registrable' box is fixed automatically; grade boxes are never clicked by the program.
+    # include_collectable=True (collection pass finished): the items left over only fit slots needing +6 or more
+    # (or slots below the first page), so they are dismantled too -> the box must be CHECKED.
+    want_box = bool(include_collectable)
+    settings["Collection-registrable"]["want"] = want_box
+    for _ in range(2):
+        if settings["Collection-registrable"]["checked"] == want_box:
+            break
+        H.log("dismantle: %s 'collection-registrable items'" % ("checking" if want_box else "unchecking"))
+        v = settings["Collection-registrable"]
+        D.real_click(win, win.left + v["x"], win.top + v["y"])
+        time.sleep(0.8)
+        img = capture_window(win)
+        settings = read_settings(img)
+        if settings is None:
+            return "fail"
+        settings["Collection-registrable"]["want"] = want_box
+    if wrong_boxes(settings):
+        bad = wrong_boxes(settings)
+        H.log("dismantle: settings are wrong (%s) -> NOT dismantling" % ", ".join(bad))
+        cv2.imwrite(H.p("debug_settings.png"), img)
+        H.ask("dismantle_grades_wrong",
+              "Auto-register settings are wrong (%s). Only Normal+Advanced may be checked. Please fix them in the game." % ", ".join(bad),
+              {"A": "skip dismantling this round", "B": "stop the program"}, "A", img=img,
+              timeout=int(cfg.get("question_timeout_sec", 120)))
+        leave_multi_mode(win)
+        return "fail"
+
+    dis = D.find(img, "DIS", D.BOTTOM)
+    if dis is None:
+        H.log("dismantle: Dismantle button not found")
+        return "fail"
+    before = img
+    H.status("dismantle: pressing Dismantle")
+    D.real_click(win, *D.pos(win, dis["cx"], dis["cy"]))
+    time.sleep(1.2)
+    after = capture_window(win)
+    if D.dimmed(before, after):
+        D.focus_game(win)
+        pyautogui.press("space")
+        time.sleep(2.2)
+        D.real_click(win, win.left + win.width // 2, win.top + win.height // 2)   # closes the reward screen
+        time.sleep(1.2)
+        result = "dismantled"
+        H.log("dismantle: done")
+    else:
+        result = "nothing"
+        H.log("dismantle: nothing to dismantle")
+    leave_multi_mode(win)
+    close_bag_if_open(win)
+    return result
+
+
+def buy_scrolls(win, cfg):
+    """Shop (N) -> 나인 tab -> 장비 강화 주문서 (각인) -> +10 clicks -> Space. Positions are fractions of the window,
+    measured on the real shop screens (1280x720)."""
+    import pyautogui
+    n10 = max(1, min(2, int(cfg.get("buy_amount", 10)) // 10))
+    W, Hh = win.width, win.height
+    def at(fx, fy):
+        return win.left + int(fx * W), win.top + int(fy * Hh)
+    try:
+        D.focus_game(win)
+        pyautogui.press("n")
+        time.sleep(1.5)
+        D.real_click(win, *at(0.418, 0.156)); time.sleep(1.2)   # 나인 tab
+        D.real_click(win, *at(0.270, 0.408)); time.sleep(1.2)   # scroll tile
+        for _ in range(n10):
+            D.real_click(win, *at(0.3125, 0.675)); time.sleep(0.5)  # +10
+        img = capture_window(win)
+        H.log("buy_scrolls: purchase window open, buying %d" % (n10 * 10))
+        D.focus_game(win)
+        pyautogui.press("space")
+        time.sleep(1.5)
+        D.real_click(win, *at(0.5, 0.5)); time.sleep(0.8)       # close any reward popup
+        pyautogui.press("esc"); time.sleep(0.8)
+        pyautogui.press("esc"); time.sleep(0.8)                 # leave shop
+        H.log("buy_scrolls: done")
+        return "A"
+    except Exception as e:
+        H.log("buy_scrolls failed: %r" % (e,))
+        return H.ask("buy_scrolls_failed", "Buying scrolls failed: %r. What now?" % (e,),
+                     {"A": "keep going", "B": "stop the program"}, "A",
+                     img=capture_window(win), timeout=int(cfg.get("question_timeout_sec", 120)))
+
+
+# ------------------------------------------------------------------ one round
+
+def run_round(win, cfg):
+    H.log("=== round start ===")
+    outcome = "skipped"
+    if cfg.get("enhance", True):
+        outcome = "fail"
+        for attempt in range(3):
+            outcome = collection_phase(win, cfg)
+            if outcome != "fail":
+                break
+            H.log("collection phase failed (attempt %d of 3) -> trying again" % (attempt + 1))
+            close_collection(win)
+            time.sleep(1.0)
+        if outcome == "need_scrolls":
+            if buy_scrolls(win, cfg) == "B":
+                return "stop"
+    if cfg.get("dismantle", True):
+        # dismantling is essential (bag fills up). If the collection part failed, collection-registrable items stay safe.
+        failed = (outcome == "fail" and cfg.get("enhance", True))
+        if failed:
+            H.log("collection failed -> dismantling anyway, but WITHOUT collection-registrable items")
+            close_collection(win)
+        res = dismantle_phase(win, cfg, include_collectable=(not failed) and bool(cfg.get("dismantle_leftovers", True)))
+        H.log("dismantle result: %s" % res)
+    H.log("=== round end (collection: %s) ===" % outcome)
+    H.status("round finished, waiting for the next round")
+    return "ok"
