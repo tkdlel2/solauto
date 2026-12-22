@@ -18,9 +18,11 @@ import ground_nav as GN
 
 PLAN_FILE = "hunt_plan.json"
 MAX_MAP = 39
+TABS = [("비각인", (235, 110)), ("각인", (374, 110)), ("즐겨찾기", (653, 110))]   # top tabs the bot uses (never "All")
 TAB_INCOMPLETE = (178, 664)            # "incomplete" tab at the bottom left of the collection screen
 LIST_X = (95, 330)                     # name text of a row
 LIST_Y0, LIST_Y1 = 150, 600            # visible part of the list (1267x722 picture)
+ROW_PITCH = 95
 ARROW_X = 945                          # move arrow of the first row in the source pop-up
 WHEEL = 120
 
@@ -30,18 +32,33 @@ def log(t):
 
 
 def row_centers(img):
-    """Centers of the collection rows: the bold white name line of each row (about 14 px tall), +7 px for the middle of the row."""
+    """Centers of the collection rows. A row = a cluster of bright text lines (name + description); the name line is
+    the first one. Card centre = start of the name line + 14 px."""
     reg = cv2.cvtColor(img[LIST_Y0:LIST_Y1, LIST_X[0]:LIST_X[1]], cv2.COLOR_BGR2GRAY)
-    bright = (reg > 200).sum(axis=1)
-    ys, run = [], 0
-    for i, v in enumerate(bright):
-        if v >= 6:
+    bright = (reg > 150).sum(axis=1)
+    starts, last, run, first_in_cluster = [], -999, 0, None
+    for i, v in enumerate(list(bright) + [0]):
+        if v >= 5:
             run += 1
-        else:
-            if run >= 9:
-                ys.append(LIST_Y0 + i - run // 2)
-            run = 0
-    return [y + 7 for y in ys]
+            continue
+        if run >= 8:
+            top = i - run
+            if top - last > 40:                       # a new card (name line)
+                starts.append(LIST_Y0 + top)
+            last = top
+        run = 0
+    cs = [y + 14 for y in starts]
+    if not cs:
+        return []
+    # cards sit on a fixed 95 px grid: take the most common phase and rebuild every row position from it
+    ph = sorted(c % ROW_PITCH for c in cs)
+    phase = ph[len(ph) // 2]
+    if len(cs) >= 3:
+        close = [c for c in cs if min(abs(c % ROW_PITCH - phase), ROW_PITCH - abs(c % ROW_PITCH - phase)) <= 4]
+        if close:
+            phase = int(round(sum(((c - phase + ROW_PITCH // 2) % ROW_PITCH - ROW_PITCH // 2) + phase for c in close) / len(close)))
+    first = phase + ROW_PITCH * ((LIST_Y0 - phase) // ROW_PITCH)
+    return [y for y in range(first, LIST_Y1, ROW_PITCH) if y >= LIST_Y0 + 20]
 
 
 def sig(img, y):
@@ -54,33 +71,63 @@ def same(a, b):
     return float(cv2.matchTemplate(b, a[6:34], cv2.TM_CCOEFF_NORMED).max()) > 0.97
 
 
-def selected_ground(win):
-    """World map is open: number of the highlighted row of the region list (None when unsure)."""
-    col = GN.column(win)
-    sub = col[:, GN.NAME_X0 - GN.LIST_X0: GN.NAME_X1 - GN.LIST_X0]
-    hits = []
+def _bin(g):
+    """Text pixels = clearly brighter than the (median) background of the picture."""
+    return ((g.astype(int) - np.median(g)) > 45).astype(np.uint8) * 255
+
+
+def selected_ground(win, tag="sel"):
+    """World map is open: number of the highlighted (gold outlined) row of the region list, or None when unsure."""
+    return read_selected(shot(win), tag)
+
+
+def read_selected(img, tag="sel"):
+    """The highlighted card has another background, so the text is compared as black/white pictures."""
+    col = img[GN.LIST_Y0:GN.LIST_Y1, GN.LIST_X0:GN.LIST_X1]
+    b, g, r = col[:, 4:14, 0].astype(int), col[:, 4:14, 1].astype(int), col[:, 4:14, 2].astype(int)
+    mask = ((r > 150) & (r - b > 40)).sum(axis=1) >= 1
+    ys = np.where(mask)[0]
+    if len(ys) < 30:
+        os.makedirs("plan_debug", exist_ok=True)
+        cv2.imwrite("plan_debug/map_nohl_%s.png" % tag, img)
+        return None
+    yc = int(np.median(ys))
+    gray = cv2.cvtColor(col, cv2.COLOR_BGR2GRAY)
+    y0 = max(0, yc - 32)
+    patch = _bin(gray[y0: yc + 32, GN.NAME_X0 - GN.LIST_X0: GN.NAME_X1 - GN.LIST_X0])
+    best = []
     for n in range(1, 80):
         t = GN._tpl(n)
         if t is None:
             break
-        if sub.shape[0] < t.shape[0] or sub.shape[1] < t.shape[1]:
+        tb = _bin(t)
+        if patch.shape[0] < tb.shape[0] or patch.shape[1] < tb.shape[1]:
             continue
-        r = cv2.matchTemplate(sub, t, cv2.TM_CCOEFF_NORMED)
-        _, mx, _, loc = cv2.minMaxLoc(r)
-        if mx >= 0.9:
-            yc = loc[1] + t.shape[0] // 2
-            border = float(col[max(0, yc - 24): yc + 24, 0:4].mean())      # the chosen card has a bright outline
-            hits.append((border, n))
-    if not hits:
+        sc = float(cv2.matchTemplate(patch, tb, cv2.TM_CCOEFF_NORMED).max())
+        best.append((sc, n))
+    best.sort(reverse=True)
+    if not best or best[0][0] < 0.6 or (len(best) > 1 and best[0][0] - best[1][0] < 0.08):
+        cv2.imwrite("plan_debug/map_unsure_%s.png" % tag, img)
+        log("   ground read unsure: %s" % best[:3])
         return None
-    hits.sort(reverse=True)
-    if len(hits) > 1 and hits[0][0] - hits[1][0] < 15:
-        return None
-    return hits[0][1]
+    return best[0][1]
+
+
+def on_field(img):
+    """True when the normal field screen (red HP bar at the top left) is showing instead of the collection screen."""
+    band = img[60:76, 92:322].astype(int)
+    red = ((band[:, :, 2] > 140) & (band[:, :, 1] < 95) & (band[:, :, 0] < 95)).sum()
+    return red > 40
+
+
+class NotInCollection(Exception):
+    pass
 
 
 def ground_of_tile(win, x, y, tag):
     """Click one item slot -> its first monster ground. Returns (number or None, why)."""
+    if on_field(shot(win)):
+        raise NotInCollection("the collection screen is not open (field screen is showing)")
     click_n(win, x, y, 0.8)
     img = shot(win)
     if not has_monster_link(img):
@@ -96,10 +143,15 @@ def ground_of_tile(win, x, y, tag):
     if classes[0][0] == "far":
         close_popup(win)
         return None, "far / tower (%s)" % classes[0][1]
+    before = img
     click_n(win, ARROW_X, POPUP_ROW_YS[0], 2.2)                 # move arrow -> world map with that ground selected
+    after = shot(win)
+    if float(np.abs(after.astype(np.int16) - before.astype(np.int16)).mean()) < 6:
+        close_popup(win)                                        # nothing changed: the arrow did not open the world map
+        return None, "arrow did not open the world map"
     n = None
     for _ in range(3):
-        n = selected_ground(win)
+        n = selected_ground(win, tag)
         if n is not None:
             break
         time.sleep(0.8)
@@ -112,45 +164,53 @@ def ground_of_tile(win, x, y, tag):
 
 
 def build(win, max_rows=60):
-    """Collection screen must be open. Returns {ground: slots}."""
+    """Collection screen must be open. Goes through the tabs Unengraved / Engraved / Favorites (sub tab 'incomplete').
+    Returns the plan dict."""
     os.makedirs("plan_debug", exist_ok=True)
-    click_n(win, TAB_INCOMPLETE[0], TAB_INCOMPLETE[1], 1.0)
-    pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
-    for _ in range(6):                                          # list to the top
-        pyautogui.scroll(15 * WHEEL)
-        time.sleep(0.4)
     seen, grounds, skipped = [], {}, {}
     rows_done = 0
-    stale = 0
-    while rows_done < max_rows and stale < 2:
-        img = shot(win)
-        cs = row_centers(img)
-        cv2.imwrite("plan_debug/page_%02d.png" % (rows_done), img)
-        new = 0
-        for y in cs:
-            if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
-                continue
-            s = sig(img, y)
-            if any(same(s, o) for o in seen):
-                continue
-            seen.append(s)
-            new += 1
-            rows_done += 1
-            for k, x in enumerate(tile_xs(img, y)):
-                n, why = ground_of_tile(win, x, y, "r%d_t%d" % (rows_done, k))
-                log("row %d slot %d -> %s" % (rows_done, k + 1, (str(n) + " ok") if n else why))
-                if n is not None:
-                    if n <= MAX_MAP:
-                        grounds[n] = grounds.get(n, 0) + 1
-                    else:
-                        skipped[n] = skipped.get(n, 0) + 1
-                img = shot(win)                                  # the screen may have shifted a little
-            if rows_done >= max_rows:
-                break
-        stale = stale + 1 if new == 0 else 0
+    for tab_name, tab_xy in TABS:
+        log("--- tab %s ---" % tab_name)
+        click_n(win, tab_xy[0], tab_xy[1], 1.2)
+        click_n(win, TAB_INCOMPLETE[0], TAB_INCOMPLETE[1], 1.0)
         pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
-        pyautogui.scroll(-16 * WHEEL)
-        time.sleep(0.8)
+        for _ in range(6):                                          # list to the top
+            pyautogui.scroll(15 * WHEEL)
+            time.sleep(0.4)
+        stale = 0
+        tab_rows = 0
+        while tab_rows < max_rows and stale < 2:
+            img = shot(win)
+            if on_field(img):
+                raise NotInCollection("the collection screen is not open (field screen is showing)")
+            cs = row_centers(img)
+            cv2.imwrite("plan_debug/page_%s_%02d.png" % (tab_name, tab_rows), img)
+            new = 0
+            for y in cs:
+                if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
+                    continue
+                s = sig(img, y)
+                if any(same(s, o) for o in seen):
+                    continue
+                seen.append(s)
+                new += 1
+                rows_done += 1
+                tab_rows += 1
+                for k, x in enumerate(tile_xs(img, y)):
+                    n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (tab_name, tab_rows, k))
+                    log("%s row %d slot %d -> %s" % (tab_name, tab_rows, k + 1, (str(n) + " ok") if n else why))
+                    if n is not None:
+                        if n <= MAX_MAP:
+                            grounds[n] = grounds.get(n, 0) + 1
+                        else:
+                            skipped[n] = skipped.get(n, 0) + 1
+                    img = shot(win)                                  # the screen may have shifted a little
+                if tab_rows >= max_rows:
+                    break
+            stale = stale + 1 if new == 0 else 0
+            pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
+            pyautogui.scroll(-16 * WHEEL)
+            time.sleep(0.8)
     plan = {"grounds": {str(k): v for k, v in sorted(grounds.items())}, "too_far": {str(k): v for k, v in skipped.items()},
             "rows": rows_done, "built": time.strftime("%Y-%m-%d %H:%M:%S")}
     json.dump(plan, open(PLAN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -183,8 +243,11 @@ def main(mode="build", arg=None):
         open_collection(win)
         try:
             build(win, int(arg or 60))
+        except NotInCollection as e:
+            log("STOPPED: %s" % e)
         finally:
-            close_collection(win)
+            if not on_field(shot(win)):
+                close_collection(win)
     elif mode == "rows":                         # test: only show what the row finder sees (collection screen must be open)
         img = shot(win)
         cs = row_centers(img)

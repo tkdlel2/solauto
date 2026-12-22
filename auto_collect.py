@@ -138,8 +138,12 @@ def run(cfg, grounds, minutes, round_minutes):
             CP.open_collection(win)
             try:
                 plan = CP.build(win)
+            except CP.NotInCollection as e:
+                log("STOPPED: %s" % e)
+                return
             finally:
-                CP.close_collection(win)
+                if not CP.on_field(shot(win)):
+                    CP.close_collection(win)
             gl = sorted(int(k) for k in plan["grounds"])
             if not gl:
                 log("plan is empty: nothing left to collect on grounds <= %d" % CP.MAX_MAP)
