@@ -142,6 +142,9 @@ def watch(win, seconds, label):
     return "ok"
 
 
+LAST_REM = None
+
+
 def ground_left(win, g):
     """How many planned collection slots of ground g are still open (None when unknown). Opens and closes the collection."""
     try:
@@ -158,6 +161,8 @@ def ground_left(win, g):
         if rem is None:
             return None
         log("open slots per ground: %s" % dict(sorted(rem.items())))
+        global LAST_REM
+        LAST_REM = dict(rem)
         return rem.get(g, 0)
     except Exception as e:
         log("progress check failed: %s" % e)
@@ -203,6 +208,10 @@ def farm_money(win, cfg):
 def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     """Go to ground g, hunt `minutes`, run a round every `round_minutes`. Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
     import round_runner as RR
+    left0 = ground_left(win, g)
+    if left0 == 0:
+        log("ground %d: nothing open here -> skipped without hunting" % g)
+        return "ok"
     if not GN.goto(win, g):
         log("could not go to ground %d" % g)
         return "fail"
@@ -318,6 +327,9 @@ def run(cfg, grounds, minutes, round_minutes):
             v = hunt_ground(win, g, minutes, round_minutes, cfg, state)
             if handle(v, g, win, state):
                 return
+            if LAST_REM == {}:
+                log("every planned slot is registered -> checking the favorites again (new plan)")
+                break
         passes += 1
         if not use_plan and len(gl) == 1 and False:
             return
