@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pyautogui
 from bot import find_game_window
-from fav_cleanup import shot
+from fav_cleanup import shot, click_n
 import helpdesk as H
 import ground_nav as GN
 
@@ -67,14 +67,61 @@ def sleep_checked(sec):
         time.sleep(1)
 
 
+HUD_BOX = (100, 165, 260, 192)      # character name / level text at the top left: only visible on the field screen
+HUD_FILE = "hud_tpl.png"
+
+
+def _hud_gray(img):
+    x0, y0, x1, y1 = HUD_BOX
+    return cv2.cvtColor(img[y0 - 4:y1 + 4, x0 - 6:x1 + 6], cv2.COLOR_BGR2GRAY)
+
+
+def learn_hud(img):
+    """Remembers how the field HUD looks (once, while the HP bar is clearly full of red)."""
+    if os.path.exists(HUD_FILE):
+        return
+    f = hp_fraction(img)
+    if f is not None and f > 0.5:
+        x0, y0, x1, y1 = HUD_BOX
+        cv2.imwrite(HUD_FILE, cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY))
+        log("learned the field HUD picture")
+
+
+def hud_present(img):
+    """True when the field HUD is visible (no full-screen window on top). True too when not learned yet."""
+    if not os.path.exists(HUD_FILE):
+        return True
+    t = cv2.imread(HUD_FILE, cv2.IMREAD_GRAYSCALE)
+    if t is None:
+        return True
+    res = cv2.matchTemplate(_hud_gray(img), t, cv2.TM_CCOEFF_NORMED)
+    return float(res.max()) >= 0.55
+
+
+def close_windows(win, tries=4):
+    """A window (collection, bag, map ...) is open on top of the field: press its X until the HUD is back."""
+    for _ in range(tries):
+        if hud_present(shot(win)):
+            return True
+        log("a window is open on the field screen -> closing it")
+        click_n(win, 1218, 62, 1.2)
+    return hud_present(shot(win))
+
+
 def watch(win, seconds, label):
     """Hunt for `seconds`; returns 'ok', 'low' (HP too low) or 'dead'."""
     end = time.time() + seconds
     low_n = dead_n = 0
     while time.time() < end:
         sleep_checked(10)
-        f = hp_fraction(shot(win))
+        img = shot(win)
+        learn_hud(img)
+        f = hp_fraction(img)
         if f is None:
+            continue
+        if f <= DEAD_HP and not hud_present(img):
+            close_windows(win)           # not dead: a window was left open
+            dead_n = 0
             continue
         if f <= DEAD_HP:
             dead_n += 1
@@ -94,7 +141,9 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     if not GN.goto(win, g):
         log("could not go to ground %d" % g)
         return "fail"
+    import importlib
     import weight as WT
+    WT = importlib.reload(WT)
     end = time.time() + minutes * 60
     last_round = time.time()
     while time.time() < end:
@@ -107,7 +156,9 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         except Exception as e:
             w = None
             log("weight check failed: %s" % e)
-        if w is not None:
+        if w is None:
+            log("bag weight: not readable yet (unknown digits are saved in weight_samples)")
+        else:
             log("bag weight %.2f%%" % w)
             if w >= WEIGHT_LIMIT:
                 why = "weight %.0f%% >= %d%%" % (w, WEIGHT_LIMIT)

@@ -77,22 +77,37 @@ def read(img):
     """Weight in percent (float) or None. Digits are the tall glyphs (height >= 9); the dot and the % sign are ignored."""
     tpl = _templates()
     gl = [g for g in glyphs(img) if g[2] >= 8 and g[1] <= 9]
-    if not gl or len(tpl) < 10:
+    if not gl:
         return None
+    if not tpl:
+        tpl = {}
     digits = []
+    bad = False
     for x, w, h, m in gl:
         a = _norm(m)
-        best = max(((float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1]), d) for d, t in tpl.items()))
+        best = max([(float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1]), d) for d, t in tpl.items()] or [(0.0, -1)])
         if best[0] < 0.7:
+            bad = True
             _save_unknown(m)
-            return None
         digits.append(best[1])
+    if bad:
+        _save_region(img)
+        return None
     # the text is "NN.NN%" (the % sign is wide / low, so it is not a digit glyph): the first two digits are the integer part
     if len(digits) < 3:
         return None
     ip = digits[:-2] if len(digits) >= 4 else digits[:1]
     frac = digits[-2:] if len(digits) >= 4 else digits[1:]
     return float("".join(map(str, ip)) + "." + "".join(map(str, frac)))
+
+
+def _save_region(img):
+    try:
+        os.makedirs(SAMPLE_DIR, exist_ok=True)
+        x0, y0, x1, y1 = REGION
+        cv2.imwrite(os.path.join(SAMPLE_DIR, "reg_%s.png" % time.strftime("%H%M%S")), img[y0:y1, x0:x1])
+    except Exception:
+        pass
 
 
 def _save_unknown(m):

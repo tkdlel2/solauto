@@ -127,7 +127,7 @@ def sync_code(src):
                     with open(dst, "wb") as f:
                         f.write(data)
                     changed.append(name)
-        for sub in ("keywords", "priority"):
+        for sub in ("keywords", "priority", "box_tpl", "weight_digits"):
             d = os.path.join(src, sub)
             if os.path.isdir(d):
                 out = os.path.join(CODE_DIR, sub)
@@ -148,7 +148,7 @@ def sync_code(src):
 import hashlib
 import urllib.request
 
-ALLOWED = re.compile(r"^(?:[A-Za-z0-9_]+\.py|priority_stats\.txt|(?:keywords|priority)/[A-Za-z0-9_\-]+\.png)$")
+ALLOWED = re.compile(r"^(?:[A-Za-z0-9_]+\.py|priority_stats\.txt|(?:keywords|priority|box_tpl|weight_digits)/[A-Za-z0-9_\-]+\.png)$")
 
 
 def _get(url):
@@ -581,6 +581,7 @@ class App:
         c5.pack(anchor="w", **pad)
         ttk.Button(c5, text="HP 읽기 시험", command=lambda: self.run_test(self.tlog3, self._job_auto, "hp")).pack(side="left")
         ttk.Button(c5, text="계획만 만들기", command=lambda: self.run_test(self.tlog3, self._job_auto, "plan")).pack(side="left", padx=(8, 0))
+        ttk.Button(c5, text="상자 열기", command=lambda: self.run_test(self.tlog3, self._job_auto, "boxes")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="무게 읽기", command=lambda: self.run_test(self.tlog3, self._job_auto, "wread")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="무게 글자 저장", command=lambda: self.run_test(self.tlog3, self._job_auto, "wsample")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="자동 사냥 순환 시작 (멈춤: Delete)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(side="left", padx=(8, 0))
@@ -626,6 +627,10 @@ class App:
             import collect_plan as CP
             CP = _il.reload(CP)
             CP.main("build", 60)
+        elif mode in ("boxes", "boxscan"):
+            import open_boxes as OBX
+            OBX = _il.reload(OBX)
+            OBX.main("scan" if mode == "boxscan" else "run")
         elif mode in ("wread", "wsample"):
             import weight as WT
             WT = _il.reload(WT)

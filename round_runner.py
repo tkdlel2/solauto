@@ -324,6 +324,15 @@ def buy_scrolls(win, cfg):
 def run_round(win, cfg):
     H.log("=== round start ===")
     close_left_panel(win)
+    try:
+        import importlib
+        import open_boxes as OB
+        importlib.reload(OB)
+        if cfg.get("open_boxes", True):
+            n = OB.run(win)
+            H.log("unidentified equipment opened: %d" % n)
+    except Exception as e:
+        H.log("opening unidentified equipment failed: %s" % e)
     outcome = "skipped"
     if cfg.get("enhance", True):
         outcome = "fail"
