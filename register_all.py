@@ -329,3 +329,78 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------- the daily "collection registration confirm" pop-up ----------
+# "수집 등록 확인 / 거래 가능한 아이템을 등록합니다. 진행하시겠습니까?  [ ] 게임 종료 전까지 다시 묻지 않음  [취소] [확인]"
+# It shows up once a day. We tick the box ("do not ask again") and press Confirm.
+_CONFIRM_TITLE_B64 = "iVBORw0KGgoAAAANSUhEUgAAAFYAAAAUCAAAAAAyrZVMAAAGGElEQVQ4EQXBDWyUZx0A8P//eZ73++7eu+vXbqW0fAhdm0lpKTJClQyBmApm4pYsQWBmKkbcwKCJxNlt+AFI2DRM2YcoSbeBcbrFuYXNQBg4FKvDwAQDDChtuV7vrnfvx72fz/v4++ESBAQBKARSGgsKCbJQRCjJAm0AItMkzLgyDxknksJDKiKRcYHGSENwssiFm4cq0YTM7FDHIDEbsg/YBwgkAQCBNAIhQAD4nW5dlv2si0IQEvrN9RSPtIQ5aswV4BINBUkE8AhSDaGGUroGzEtEoz3iPCZ2wQHsRwQUAoUgJJAJEAl4NQPCoUIjDOJERMH8iu5Zkg8oR8KAxJhkhDEBEpMcASQVVlVCWJikIUgEYLXdEtiHgJgACEFoJEPAMfJ7LhmLS4pc9lXGOYqY1loxNgUNmJfoUZyxNeCJF2mBcJfRMSnMZazQnC3nS21SWe0qCSZwaUKYPacCdNXaERlmjOzA8vRME1z++dOFozP5Ihr6E2nbrEhN1d+f9YeGV9wO0m6t8MydBQ5vtH7K/tbCZyulB/sP1cd7tnTV/3impWPnX95IA/YnhCmT2cT+0cbVvhla5pqFypdOfsxf/eWnHy8qqNd7f3LxrxJNWfrNySTu0CQsqSsefPGcEunB8Mb76yq/ciq/7hu323fOe2fp3NGjA8cP/aZV4NIEMG3pxfv3L3rhtWqqyZ8im/fs+W3vxL5lW5RSbE4vH3nvqEzERLdjYd/TXqRMZlKZkdNZqsMno9XvBL/o3TSy+uW3Nu4dviwfb+zOnjhwkgD2cwEt/9W++OSlM18fe/OCnPXaf9b9j/3XvMNLvjnNslqta0feUWPdJa+PUdh79SNFwqmmM/WCxdXc3ovPigMPPLZuszMq717R9vd346dyo8+cVAEHUMDkpq3s+sH/jAwVJo6cX7Phs9/brr305qFlm7kkj7ukpddDSFHyz/H21O8WFG02MVA98Z4dUmF9beMV0veHF3Z9/pXZyZ1nn19+7OOR3MsHzyPgABE87MmfK3fSy/Pn3HPT+HbtV//rfdx78eGhXeqsKdavq+iWZFiQxivHuNnoXtX2wYcpKHNGraZw9Vb/2Ll5Dy3/Mg+2rZ1pKz43tvL1faN5wH5M4u42rdkvL7ZFlL9w/l6z29yf77/2uQf2NU9n7J7PlFuKqjbR5uf+1bo9fysoNF2VffVvb4+35B69r7Gwfqel2gHbKnITWe+9f6PQfuTIW0xgP+Xx/O/6/pxM5zuekjt1ptT2xtm3pyh8pXeP6zbXAozXbynI52ee0yAcqLVSB9zOK0Z5RqJ3V3CT1rN1j+Y+7LqFi5ecqmlS9rV9f1IBBwEgYJXc7KofftWPmBa31I6nx81gpufGjjnjjBruSN/h06LnYedAQpZuWOSHil5s2z2hz86djh8azswmKS13+fvZYjC846f/jkhuwewnFHAQAJC5irvhiU0lxdRLmnL81ydAT7bPe0qz55Wd7h8Ut5lq5bFHTrxLFcX1dT679QsHLzb5uUa1zbAtwGhP226n427f4c3XVClJ1autgIMAEBOUguFHdhY1SZtV1CfXnAa1dl/1x41KaxQqu9a+ckldtNI6cj2tiAZksbLm0Vffz3gkM6NQTmQRbF+yf6xrauVLVydYkiQXPqgDDgIADSltdPb/mSg+gXTYGUgCTWniejOJveytzNCibOHWR9eLLTUJEi9UqBi6OW66QT5EHscCRCE/bpu30/cudLSEZEpXI8BBAGBRTCE2a5iKBDLkIl2v64y1TOm8ks7Y/tw7kKEe5MPQS7GGLFuECBqFIheESFGAZOmAvna7syxJPihyDDgIAAnzMBtGSsQAwTY5OKZaY+lGTU/LlhbymQ65FufFjU6op3RPhLnxFEJGssKEyMhjEcuqBcgo1lATPIlUwEEAkBQvNhJPUgORGNVsYFR1o07lmmI01IbhUZk7afQ1T9JqDB2NoJXzqRQ6BqEQJ7LiUgiZMa0LCaNAknwAHAQAIQkAELLgxMk72Roz3DgbeFlbdXOVVIKcuq2yxSzFDFLxpKxGVKsaoZ/xCKWQCAA7I9+9x5YSkVAesxjh/xAVCA+Yt2s/AAAAAElFTkSuQmCC"
+_TITLE_CENTRE = (43, 10)                  # centre of the title text inside that picture
+_CHECKBOX_OFF = (-72, 81)                 # offsets from the title centre (at scale 1.0)
+_CONFIRM_OFF = (49, 124)
+
+
+def _confirm_title_template():
+    import base64
+    data = np.frombuffer(base64.b64decode(_CONFIRM_TITLE_B64), dtype=np.uint8)
+    return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2GRAY)
+
+
+def find_register_confirm(img):
+    """Returns (title_x, title_y, scale) of the confirm pop-up, or None. Needs the title text AND a gold button."""
+    tpl = _confirm_title_template()
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = int(w * 0.2), int(h * 0.15), int(w * 0.8), int(h * 0.65)
+    reg = cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+    best = (0.0, 1.0, 0, 0)
+    for k in np.arange(0.6, 1.71, 0.05):
+        t = cv2.resize(tpl, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        if t.shape[0] >= reg.shape[0] or t.shape[1] >= reg.shape[1]:
+            continue
+        res = cv2.matchTemplate(reg, t, cv2.TM_CCOEFF_NORMED)
+        _, sc, _, loc = cv2.minMaxLoc(res)
+        if sc > best[0]:
+            best = (float(sc), float(k), x0 + loc[0] + int(_TITLE_CENTRE[0] * k), y0 + loc[1] + int(_TITLE_CENTRE[1] * k))
+    if best[0] < 0.62:
+        return None
+    k, cx, cy = best[1], best[2], best[3]
+    bx, by = int(cx + _CONFIRM_OFF[0] * k), int(cy + _CONFIRM_OFF[1] * k)
+    p = img[max(0, by - int(8 * k)): by + int(8 * k), max(0, bx - int(30 * k)): bx + int(30 * k)].reshape(-1, 3).astype(int)
+    if p.size == 0:
+        return None
+    B, G, R = p.mean(0)
+    if not (R > 95 and R - B > 22 and G > 75):         # the Confirm button is gold / tan
+        return None
+    return cx, cy, k
+
+
+def handle_register_confirm(win, wait=2.5):
+    """Call right after pressing 'Register'. Waits up to `wait` seconds for the confirm pop-up; if it shows,
+    ticks 'do not ask again' and presses Confirm. Returns True if the pop-up was handled."""
+    from nav_test import click_at
+    end = time.time() + wait
+    found = None
+    while time.time() < end:
+        found = find_register_confirm(capture_window(win))
+        if found:
+            break
+        time.sleep(0.3)
+    if not found:
+        return False
+    cx, cy, k = found
+    print("  register confirm pop-up -> ticking 'do not ask again' and confirming")
+    cbx, cby = int(cx + _CHECKBOX_OFF[0] * k), int(cy + _CHECKBOX_OFF[1] * k)
+    r = max(4, int(8 * k))
+    before = cv2.cvtColor(capture_window(win), cv2.COLOR_BGR2GRAY)[cby - r: cby + r, cbx - r: cbx + r].astype(int)
+    click_at(win, cbx, cby)
+    time.sleep(0.5)
+    after = cv2.cvtColor(capture_window(win), cv2.COLOR_BGR2GRAY)[cby - r: cby + r, cbx - r: cbx + r].astype(int)
+    if before.shape == after.shape and float(np.abs(after - before).mean()) < 6:
+        click_at(win, cbx, cby)                     # the first click did not change the box -> try once more
+        time.sleep(0.5)
+    click_at(win, int(cx + _CONFIRM_OFF[0] * k), int(cy + _CONFIRM_OFF[1] * k))
+    time.sleep(1.0)
+    if find_register_confirm(capture_window(win)):
+        pyautogui.press("space")                    # the button says "Space"
+        time.sleep(1.0)
+    return True

@@ -211,6 +211,7 @@ def process_dot(win, dot, tab_index, name):
 
     if ra.register_button_ready(img, win):
         click_at(win, ra.px_x(win, ra.REG_X), ra.px_y(win, ra.REG_Y))
+        ra.handle_register_confirm(win)          # the daily "register?" pop-up: tick "do not ask again" + Confirm
         time.sleep(1.2)
         print("  registered one item")
         return "registered"
@@ -283,9 +284,15 @@ def visible_tiles(img, win):
             patch = g[cy - h: cy + h, cx - h: cx + h]
             if patch.size == 0 or patch.std() < 8:
                 continue                                   # no tile here
-            q = a[cy - int(28 * s): cy - int(4 * s), cx - int(28 * s): cx + int(8 * s)]
-            gold = int(((q[:, :, 2] > 140) & (q[:, :, 2] - q[:, :, 0] > 45)).sum())
-            if gold >= 6:
+            # the gold tick sits in a small round spot at the tile's top-left corner. Only look inside that spot:
+            # golden item pictures (scale gloves ...) used to be mistaken for a tick when a wider area was checked.
+            ty0, ty1 = max(0, cy - int(24 * s)), cy - int(2 * s)
+            tx0, tx1 = max(0, cx - int(25 * s)), cx - int(5 * s)
+            q = a[ty0:ty1, tx0:tx1]
+            yy, xx = np.ogrid[:q.shape[0], :q.shape[1]]
+            disc = ((xx - (cx - int(15 * s) - tx0)) ** 2 + (yy - (cy - int(13 * s) - ty0)) ** 2) <= (9 * s) ** 2
+            gold_px = int(((q[:, :, 2] > 140) & (q[:, :, 2] - q[:, :, 0] > 45) & disc).sum())
+            if disc.sum() > 0 and gold_px >= 0.10 * disc.sum():
                 continue                                   # already registered (gold tick)
             out.append((cx, cy))
     return out
