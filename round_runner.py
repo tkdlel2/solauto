@@ -364,6 +364,22 @@ def run_round(win, cfg):
         close_left_panel(win)
         res = dismantle_phase(win, cfg, include_collectable=(not failed) and bool(cfg.get("dismantle_leftovers", True)))
         H.log("dismantle result: %s" % res)
+        # unidentified items that could not be opened because the bag was full: open them now that slots are free,
+        # then register what they gave and dismantle the rest (one extra pass)
+        try:
+            import open_boxes as OB2
+            if getattr(OB2, "LEFT_OVER", False) and cfg.get("open_boxes", True):
+                n2 = OB2.run(win)
+                H.log("unidentified equipment opened after dismantling: %d" % n2)
+                if n2 > 0:
+                    if cfg.get("enhance", True):
+                        collection_phase(win, cfg)
+                        close_collection(win)
+                    close_left_panel(win)
+                    res = dismantle_phase(win, cfg, include_collectable=bool(cfg.get("dismantle_leftovers", True)))
+                    H.log("second dismantle result: %s" % res)
+        except Exception as e:
+            H.log("second box pass failed: %s" % e)
     H.log("=== round end (collection: %s) ===" % outcome)
     H.status("round finished, waiting for the next round")
     return "ok"

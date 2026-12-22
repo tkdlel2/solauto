@@ -25,6 +25,7 @@ DLG_CANCEL = (537, 581)
 REWARD_TAP = (640, 500)
 TILE_SCORE = 0.74
 MAX_USES = 40
+LEFT_OVER = False        # True when an unidentified item was found but could not be opened (bag full?)
 
 
 def log(t):
@@ -140,8 +141,11 @@ def run(win):
         log("bag did not open")
         return 0
     click_n(win, ALL_TAB[0], ALL_TAB[1], 0.8)
+    global LEFT_OVER
+    LEFT_OVER = False
     used = 0
     skipped = set()
+    tries = {}
     for _ in range(MAX_USES):
         _wheel(win, 30, True)
         found = None
@@ -155,6 +159,13 @@ def run(win):
         if found is None:
             break
         cx, cy, sc = found
+        key = (cx // 20, cy // 20)
+        tries[key] = tries.get(key, 0) + 1
+        if tries[key] > 2:
+            log("unidentified item at (%d,%d) is still there after using it: the bag is probably full -> later" % (cx, cy))
+            skipped.add(key)
+            LEFT_OVER = True
+            continue
         log("unidentified item at (%d,%d) score %.2f" % (cx, cy, sc))
         res = use_one(win, cx, cy)
         if res == "used":
