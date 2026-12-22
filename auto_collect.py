@@ -153,15 +153,24 @@ def run(cfg, grounds, minutes, round_minutes):
     passes = 0
     while True:
         if use_plan:
-            CP.open_collection(win)
+            plan = CP.load_plan() if passes == 0 else None
+            age = None
             try:
-                plan = CP.build(win)
-            except CP.NotInCollection as e:
-                log("STOPPED: %s" % e)
-                return
-            finally:
-                if not CP.on_field(shot(win)):
-                    CP.close_collection(win)
+                age = time.time() - time.mktime(time.strptime(plan["built"], "%Y-%m-%d %H:%M:%S"))
+            except Exception:
+                pass
+            if plan and plan.get("grounds") and age is not None and age < 3 * 3600:
+                log("using the saved plan (built %d min ago)" % (age / 60))
+            else:
+                CP.open_collection(win)
+                try:
+                    plan = CP.build(win)
+                except CP.NotInCollection as e:
+                    log("STOPPED: %s" % e)
+                    return
+                finally:
+                    if not CP.on_field(shot(win)):
+                        CP.close_collection(win)
             gl = sorted(int(k) for k in plan["grounds"])
             if not gl:
                 log("plan is empty: nothing left to collect on grounds <= %d" % CP.MAX_MAP)
