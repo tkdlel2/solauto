@@ -347,6 +347,14 @@ def run_round(win, cfg):
         if outcome == "need_scrolls":
             if buy_scrolls(win, cfg) == "B":
                 return "stop"
+            # try the collection again right away with the new scrolls (one time)
+            close_collection(win)
+            close_left_panel(win)
+            time.sleep(1.0)
+            outcome = collection_phase(win, cfg)
+            H.log("collection phase after buying scrolls: %s" % outcome)
+            if outcome == "need_scrolls":
+                H.log("still no scrolls after buying (maybe another scroll type is needed)")
     if cfg.get("dismantle", True):
         # dismantling is essential (bag fills up). If the collection part failed, collection-registrable items stay safe.
         failed = (outcome == "fail" and cfg.get("enhance", True))

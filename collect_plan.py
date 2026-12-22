@@ -180,6 +180,7 @@ def build(win, max_rows=60):
     os.makedirs("plan_debug", exist_ok=True)
     seen, grounds, skipped = [], {}, {}
     rows_done = 0
+    slots = []
     for tab_name, tab_xy in TABS:
         log("--- tab %s ---" % tab_name)
         click_n(win, tab_xy[0], tab_xy[1], 1.2)
@@ -207,11 +208,14 @@ def build(win, max_rows=60):
                 new += 1
                 rows_done += 1
                 tab_rows += 1
+                sigfile = "plan_debug/sig_%s_%d.png" % (TABKEY[tab_name], tab_rows)
+                cv2.imwrite(sigfile, s)
                 for k, x in enumerate(tile_xs(img, y)):
                     n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (TABKEY[tab_name], tab_rows, k))
                     log("%s row %d slot %d -> %s" % (tab_name, tab_rows, k + 1, (str(n) + " ok") if n else why))
                     if n is not None:
                         if n <= MAX_MAP:
+                            slots.append({"tab": TABKEY[tab_name], "sig": sigfile, "x": int(x), "g": int(n), "done": False})
                             grounds[n] = grounds.get(n, 0) + 1
                         else:
                             skipped[n] = skipped.get(n, 0) + 1
@@ -223,10 +227,87 @@ def build(win, max_rows=60):
             pyautogui.scroll(-16 * WHEEL)
             time.sleep(0.8)
     plan = {"grounds": {str(k): v for k, v in sorted(grounds.items())}, "too_far": {str(k): v for k, v in skipped.items()},
-            "rows": rows_done, "built": time.strftime("%Y-%m-%d %H:%M:%S")}
+            "rows": rows_done, "built": time.strftime("%Y-%m-%d %H:%M:%S"), "slots": slots}
     json.dump(plan, open(PLAN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     log("plan: %s" % plan["grounds"])
     return plan
+
+
+def slot_registered(img, x, y):
+    """A registered slot shows a pale gold check mark at the upper left of its picture (the gold frame of a selected
+    slot is thinner and stays outside this window)."""
+    r = img[y - 27:y - 9, x - 24:x - 6].astype(int)
+    b, g, rr = r[:, :, 0], r[:, :, 1], r[:, :, 2]
+    return int(((rr > 150) & (g > 130) & (rr - b > 35)).sum()) >= 30
+
+
+def remaining(win, plan=None):
+    """Looks at the incomplete lists again (no clicks on items) and marks which planned slots are registered now.
+    Returns {ground: slots still open} (grounds <= MAX_MAP). The collection screen must be open."""
+    plan = plan or load_plan()
+    if not plan or not plan.get("slots"):
+        return None
+    slots = plan["slots"]
+    sigs = {}
+    for sl in slots:
+        if sl["sig"] not in sigs:
+            sigs[sl["sig"]] = cv2.imread(sl["sig"], cv2.IMREAD_GRAYSCALE)
+    for tab_name, tab_xy in TABS:
+        key = TABKEY[tab_name]
+        mine = [sl for sl in slots if sl["tab"] == key and not sl.get("done")]
+        if not mine:
+            continue
+        click_n(win, tab_xy[0], tab_xy[1], 1.2)
+        click_n(win, TAB_INCOMPLETE[0], TAB_INCOMPLETE[1], 1.0)
+        pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
+        for _ in range(6):
+            pyautogui.scroll(15 * WHEEL)
+            time.sleep(0.4)
+        matched = set()
+        stale = 0
+        pages = 0
+        finished = False
+        while pages < 40:
+            img = shot(win)
+            if on_field(img):
+                raise NotInCollection("the collection screen is not open (field screen is showing)")
+            cs = row_centers(img)
+            new = 0
+            for y in cs:
+                if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
+                    continue
+                cur = sig(img, y)
+                for name, ref in sigs.items():
+                    if ref is None or not name.startswith("plan_debug/sig_%s_" % key):
+                        continue
+                    if same(ref, cur):
+                        if name not in matched:
+                            new += 1
+                        matched.add(name)
+                        for sl in mine:
+                            if sl["sig"] == name and slot_registered(img, sl["x"], y):
+                                sl["done"] = True
+                        break
+            pages += 1
+            stale = stale + 1 if new == 0 else 0
+            if stale >= 2:
+                finished = True
+                break
+            pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
+            pyautogui.scroll(-16 * WHEEL)
+            time.sleep(0.8)
+        if finished:
+            for sl in mine:
+                if sl["sig"] not in matched:
+                    sl["done"] = True            # the whole row left the incomplete list: complete
+        log("%s: %d of %d planned slots still open" % (key, sum(1 for sl in slots if sl["tab"] == key and not sl.get("done")),
+                                                      sum(1 for sl in slots if sl["tab"] == key)))
+    json.dump(plan, open(PLAN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    rem = {}
+    for sl in slots:
+        if not sl.get("done"):
+            rem[sl["g"]] = rem.get(sl["g"], 0) + 1
+    return rem
 
 
 def open_collection(win):

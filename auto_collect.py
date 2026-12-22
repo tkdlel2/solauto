@@ -142,6 +142,28 @@ def watch(win, seconds, label):
     return "ok"
 
 
+def ground_left(win, g):
+    """How many planned collection slots of ground g are still open (None when unknown). Opens and closes the collection."""
+    try:
+        import collect_plan as CP
+        plan = CP.load_plan()
+        if not plan or not plan.get("slots"):
+            return None
+        CP.open_collection(win)
+        try:
+            rem = CP.remaining(win, plan)
+        finally:
+            if not CP.on_field(shot(win)):
+                CP.close_collection(win)
+        if rem is None:
+            return None
+        log("open slots per ground: %s" % dict(sorted(rem.items())))
+        return rem.get(g, 0)
+    except Exception as e:
+        log("progress check failed: %s" % e)
+        return None
+
+
 def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     """Go to ground g, hunt `minutes`, run a round every `round_minutes`. Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
     import round_runner as RR
@@ -177,6 +199,10 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         if RR.run_round(win, cfg) == "stop":
             return "stop"
         last_round = time.time()
+        left = ground_left(win, g)
+        if left == 0:
+            log("ground %d: every planned slot here is registered -> moving on" % g)
+            return "ok"
     return "ok"
 
 
@@ -217,7 +243,7 @@ def run(cfg, grounds, minutes, round_minutes):
                 age = time.time() - time.mktime(time.strptime(plan["built"], "%Y-%m-%d %H:%M:%S"))
             except Exception:
                 pass
-            if plan and plan.get("grounds") and age is not None and age < 3 * 3600:
+            if plan and plan.get("grounds") and plan.get("slots") and age is not None and age < 3 * 3600:
                 log("using the saved plan (built %d min ago)" % (age / 60))
             else:
                 CP.open_collection(win)
@@ -229,7 +255,10 @@ def run(cfg, grounds, minutes, round_minutes):
                 finally:
                     if not CP.on_field(shot(win)):
                         CP.close_collection(win)
-            gl = sorted(int(k) for k in plan["grounds"])
+            if plan.get("slots"):
+                gl = sorted({int(sl["g"]) for sl in plan["slots"] if not sl.get("done")})
+            else:
+                gl = sorted(int(k) for k in plan["grounds"])
             if not gl:
                 log("plan is empty: nothing left to collect on grounds <= %d" % CP.MAX_MAP)
                 return
