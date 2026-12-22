@@ -342,6 +342,7 @@ def run_round(win, cfg):
                 H.log("unidentified equipment opened (after freeing slots): %d" % n)
     except Exception as e:
         H.log("opening unidentified equipment failed: %s" % e)
+    EL.SCROLLS_FRESH = False
     outcome = "skipped"
     if cfg.get("enhance", True):
         outcome = "fail"
@@ -356,6 +357,7 @@ def run_round(win, cfg):
         if outcome == "need_scrolls":
             if buy_scrolls(win, cfg) == "B":
                 return "stop"
+            EL.SCROLLS_FRESH = True
             # try the collection again right away with the new scrolls (one time)
             close_collection(win)
             close_left_panel(win)

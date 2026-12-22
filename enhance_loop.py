@@ -221,6 +221,9 @@ def back_to_collection(win, tab_index):
     return safe_open_tab(win, tab_index)
 
 
+SCROLLS_FRESH = False   # set by the round runner right after buying scrolls: an empty enhance screen then means "no matching item", not "no scrolls"
+
+
 def process_dot(win, dot, tab_index, name):
     """Returns 'registered', 'enhanced', 'skipped', 'need_scrolls' or 'fail'."""
     s = ra.scale(win)
@@ -253,9 +256,12 @@ def process_dot(win, dot, tab_index, name):
         raw = capture_window(win)
         if empty_enhance_screen(raw):
             # the enhance screen opened with no target item ("select an item to engrave"): the engraving scroll for it is gone
-            print("  enhance screen is empty (no scroll for this item) -> need scrolls")
             pyautogui.press("esc")
             back_to_collection(win, tab_index)
+            if SCROLLS_FRESH:
+                print("  enhance screen is empty although scrolls were just bought -> no matching item in the bag, skipping this slot")
+                return "skipped"
+            print("  enhance screen is empty (no scroll for this item) -> need scrolls")
             return "need_scrolls"
         cv2.imwrite("debug_enhance_screen.png", raw)
         print("  the enhance screen was not recognized (saved debug_enhance_screen.png)")
