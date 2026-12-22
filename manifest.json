@@ -1,8 +1,8 @@
 {
  "files": {
-  "auto_collect.py": "ed92df14b0182e7f8d1edbb37375bd6ccb670b9155b01dbf5e3b75e51339b832",
+  "auto_collect.py": "a719ea32245b61b4e278df2441fa8830f0c8ea87ffb228dc9cb7ea7dba70393f",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
-  "collect_plan.py": "707d70aacdc730a4bebf3c609c04f2fa01d61c90eb4503d4cf906670d03501c7",
+  "collect_plan.py": "eae6e0a168af651727b5a363641a9cc1cab8f8e7c523f7260e89135951e63500",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
   "enhance_loop.py": "98beade63fe09f5288918ad18637244ec4155842212722962151b273eb525657",
   "enhance_once.py": "f2fb3bb84998addfc8b8783fa8378c9724f32af5c8dd5bbe3eb7eefd24bde909",
@@ -12,19 +12,11 @@
   "helpdesk.py": "5c049a6f87fc83045d9dcb7b8cb656a11773d2190ca8e0a3718064f4f9f99b5a",
   "launcher.py": "3d28b083339b59562868d3f1c4985953dc093203288ad4c85da83b4870e0bac6",
   "nav_test.py": "61be725ddfb02f5844e5e0bd04c25a71ad5e55d32593cf4fbc2e0d8172d74044",
-  "priority_stats.txt": "1e68057d1bfa8f9814ec38b7e3e3aad9799b577ce34a8f1f0bf991fca2ac39dd",
   "register_all.py": "f6531992445bef569244e990b483f090058ff6755ae8e9a66a979c4c5d94cafb",
   "round_runner.py": "0f8fde1e72e2b4ff2abe8161b78425a30e0a1a8d1cf7154558d977c8fca48093",
   "rr_fix.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
-  "sol_gui.py": "420097a0e03da02916d33c690bb8b6740fc7f5e9c867b546d8dafacc62019cdb",
+  "sol_gui.py": "461aa9e99624925673a59804d42f68f46b4059721e8289aa32be03cefd030c52",
   "updater.py": "f11d541b4f34549593f3c052d7a5903a2b2b3248cf28deec566910ee889006d0",
-  "keywords/ex_magic.png": "21f459c13bc910ba1590ba069d9b447ff313f67b02fba8943e7f2fa5ea464878",
-  "keywords/ex_melee.png": "d8c3c3c8ed76e135bb1b4ff8a9317c1c522ec4cb9f82a7e7a79f5da5c90efa74",
-  "keywords/ex_pvp.png": "88406b13382ea21dd3195bb6fd4686bb933d34935fba2befa8725839dd4d030a",
-  "keywords/kw_damage.png": "26e439d6a681565262ff9eb8f6a12eb34f674981f997c370429b5b70870417d6",
-  "keywords/kw_defense.png": "13211a5f7e9e63d1135006e34570f5c26a0450b44f0b3faf1408910d5d058aae",
-  "keywords/kw_recovery.png": "e206bb75688891c8b68720b3018c5f070a96ba1f083c030d4dacd3c97cbeb627",
-  "keywords/kw_reduction.png": "be3b500172c8f0b7ad08e67c2d02d6dc40f679c48c2e705f77380b1b9af452c3",
-  "priority/priority_01.png": "4d44cc0dd61e85f5011d639182ee013675e0d20b916fa750a1892f54c808bc95"
+  "weight.py": "8d9a50b5f8416634625628100805938a3df3059bbb059c72264b0965da3894c8"
  }
 }

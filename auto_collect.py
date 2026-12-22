@@ -17,6 +17,7 @@ import ground_nav as GN
 
 STATE = "auto_state.json"
 HP_BAR = (92, 60, 322, 76)        # x0, y0, x1, y1 of the red HP bar on the 1267x722 picture
+WEIGHT_LIMIT = 49                  # run a round (fill collection / dismantle) when the bag weight is at least this percent
 LOW_HP = 0.35                     # below this fraction the ground is too hard
 DEAD_HP = 0.03
 
@@ -93,14 +94,31 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     if not GN.goto(win, g):
         log("could not go to ground %d" % g)
         return "fail"
+    import weight as WT
     end = time.time() + minutes * 60
+    last_round = time.time()
     while time.time() < end:
-        verdict = watch(win, min(round_minutes * 60, max(5, end - time.time())), g)
+        verdict = watch(win, min(120, max(5, end - time.time())), g)
         if verdict != "ok":
             return verdict
-        log("ground %d: running a round (register / enhance / dismantle)" % g)
+        why = None
+        try:
+            w = WT.weight_now(win)
+        except Exception as e:
+            w = None
+            log("weight check failed: %s" % e)
+        if w is not None:
+            log("bag weight %.2f%%" % w)
+            if w >= WEIGHT_LIMIT:
+                why = "weight %.0f%% >= %d%%" % (w, WEIGHT_LIMIT)
+        if why is None and time.time() - last_round >= round_minutes * 60:
+            why = "interval"
+        if why is None:
+            continue
+        log("ground %d: running a round (%s)" % (g, why))
         if RR.run_round(win, cfg) == "stop":
             return "stop"
+        last_round = time.time()
     return "ok"
 
 

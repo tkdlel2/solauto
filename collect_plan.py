@@ -19,6 +19,7 @@ import ground_nav as GN
 PLAN_FILE = "hunt_plan.json"
 MAX_MAP = 39
 TABS = [("비각인", (235, 110)), ("각인", (374, 110)), ("즐겨찾기", (653, 110))]   # top tabs the bot uses (never "All")
+TABKEY = {"비각인": "unengraved", "각인": "engraved", "즐겨찾기": "fav"}
 TAB_INCOMPLETE = (178, 664)            # "incomplete" tab at the bottom left of the collection screen
 LIST_X = (95, 330)                     # name text of a row
 LIST_Y0, LIST_Y1 = 150, 600            # visible part of the list (1267x722 picture)
@@ -32,33 +33,29 @@ def log(t):
 
 
 def row_centers(img):
-    """Centers of the collection rows. A row = a cluster of bright text lines (name + description); the name line is
-    the first one. Card centre = start of the name line + 14 px."""
-    reg = cv2.cvtColor(img[LIST_Y0:LIST_Y1, LIST_X[0]:LIST_X[1]], cv2.COLOR_BGR2GRAY)
-    bright = (reg > 150).sum(axis=1)
-    starts, last, run, first_in_cluster = [], -999, 0, None
-    for i, v in enumerate(list(bright) + [0]):
-        if v >= 5:
+    """Centers of the collection rows. The cards are separated by dark gaps (about 5 px) in the empty middle part of
+    the list (x 450..590); a card starts right after a gap and is ~91 px tall, so centre = end of gap + 46."""
+    g = cv2.cvtColor(img[140:640, 450:590], cv2.COLOR_BGR2GRAY)
+    prof = g.mean(axis=1)
+    out, run = [], 0
+    for i, v in enumerate(list(prof) + [255]):
+        if v < 33:
             run += 1
             continue
-        if run >= 8:
-            top = i - run
-            if top - last > 40:                       # a new card (name line)
-                starts.append(LIST_Y0 + top)
-            last = top
+        if run >= 3:
+            out.append(140 + i - 1 + 46)
         run = 0
-    cs = [y + 14 for y in starts]
-    if not cs:
+    out = [y for y in out if y <= LIST_Y1]
+    if not out:
         return []
-    # cards sit on a fixed 95 px grid: take the most common phase and rebuild every row position from it
-    ph = sorted(c % ROW_PITCH for c in cs)
-    phase = ph[len(ph) // 2]
-    if len(cs) >= 3:
-        close = [c for c in cs if min(abs(c % ROW_PITCH - phase), ROW_PITCH - abs(c % ROW_PITCH - phase)) <= 4]
-        if close:
-            phase = int(round(sum(((c - phase + ROW_PITCH // 2) % ROW_PITCH - ROW_PITCH // 2) + phase for c in close) / len(close)))
-    first = phase + ROW_PITCH * ((LIST_Y0 - phase) // ROW_PITCH)
-    return [y for y in range(first, LIST_Y1, ROW_PITCH) if y >= LIST_Y0 + 20]
+    # cards sit on a fixed 95 px grid: find the phase that most positions agree on and rebuild every row from it
+    best_r, best_n = 0, -1
+    for r in range(ROW_PITCH):
+        n = sum(1 for c in out if min((c - r) % ROW_PITCH, (r - c) % ROW_PITCH) <= 3)
+        if n > best_n:
+            best_r, best_n = r, n
+    first = best_r + ROW_PITCH * ((LIST_Y0 + 20 - best_r + ROW_PITCH - 1) // ROW_PITCH)
+    return list(range(first, LIST_Y1, ROW_PITCH))
 
 
 def sig(img, y):
@@ -120,6 +117,15 @@ def on_field(img):
     return red > 40
 
 
+def kalteon_active(img):
+    """World map: the small marker under the continent tab Kalteon (x 240) is bright when that tab is the active one."""
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    vals = {}
+    for name, x in (("rindel", 101), ("kalteon", 240), ("helrond", 377), ("dungeon", 515)):
+        vals[name] = float(g[120:140, x - 8: x + 9].mean())
+    return vals["kalteon"] > max(v for k, v in vals.items() if k != "kalteon") + 30
+
+
 class NotInCollection(Exception):
     pass
 
@@ -149,6 +155,11 @@ def ground_of_tile(win, x, y, tag):
     if float(np.abs(after.astype(np.int16) - before.astype(np.int16)).mean()) < 6:
         close_popup(win)                                        # nothing changed: the arrow did not open the world map
         return None, "arrow did not open the world map"
+    if not kalteon_active(after):
+        click_n(win, GN.CLOSE_X[0], GN.CLOSE_X[1], 1.2)         # another continent: far away, not used
+        if popup_is_open(shot(win)):
+            close_popup(win)
+        return None, "other continent (far)"
     n = None
     for _ in range(3):
         n = selected_ground(win, tag)
@@ -184,7 +195,7 @@ def build(win, max_rows=60):
             if on_field(img):
                 raise NotInCollection("the collection screen is not open (field screen is showing)")
             cs = row_centers(img)
-            cv2.imwrite("plan_debug/page_%s_%02d.png" % (tab_name, tab_rows), img)
+            cv2.imwrite("plan_debug/page_%s_%02d.png" % (TABKEY[tab_name], tab_rows), img)
             new = 0
             for y in cs:
                 if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
@@ -197,7 +208,7 @@ def build(win, max_rows=60):
                 rows_done += 1
                 tab_rows += 1
                 for k, x in enumerate(tile_xs(img, y)):
-                    n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (tab_name, tab_rows, k))
+                    n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (TABKEY[tab_name], tab_rows, k))
                     log("%s row %d slot %d -> %s" % (tab_name, tab_rows, k + 1, (str(n) + " ok") if n else why))
                     if n is not None:
                         if n <= MAX_MAP:

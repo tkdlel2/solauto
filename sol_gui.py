@@ -581,6 +581,8 @@ class App:
         c5.pack(anchor="w", **pad)
         ttk.Button(c5, text="HP 읽기 시험", command=lambda: self.run_test(self.tlog3, self._job_auto, "hp")).pack(side="left")
         ttk.Button(c5, text="계획만 만들기", command=lambda: self.run_test(self.tlog3, self._job_auto, "plan")).pack(side="left", padx=(8, 0))
+        ttk.Button(c5, text="무게 읽기", command=lambda: self.run_test(self.tlog3, self._job_auto, "wread")).pack(side="left", padx=(8, 0))
+        ttk.Button(c5, text="무게 글자 저장", command=lambda: self.run_test(self.tlog3, self._job_auto, "wsample")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="자동 사냥 순환 시작 (멈춤: Delete)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(side="left", padx=(8, 0))
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
@@ -624,6 +626,10 @@ class App:
             import collect_plan as CP
             CP = _il.reload(CP)
             CP.main("build", 60)
+        elif mode in ("wread", "wsample"):
+            import weight as WT
+            WT = _il.reload(WT)
+            WT.main("sample" if mode == "wsample" else "read")
         elif mode == "rows":
             import collect_plan as CP
             CP = _il.reload(CP)
