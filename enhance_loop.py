@@ -1,3 +1,4 @@
+import os
 import time
 import cv2
 import numpy as np
@@ -18,6 +19,23 @@ SINGLE_TAB = (0.080, 0.154)   # '단일' tab at the top left of the enhance scre
 
 CONFIRM_ENHANCE = True    # True = wait for Enter before every real enhancement. Set False when you trust it.
 MAX_ACTIONS = 40          # stop after this many registrations + enhancements per run
+
+
+def empty_enhance_screen(img):
+    """True when the enhance screen shows the message 'select an item to engrave' (nothing selected)."""
+    try:
+        t = cv2.imread(os.path.join("box_tpl", "enh_empty.png"), cv2.IMREAD_GRAYSCALE)
+        if t is None:
+            return False
+        h, w = img.shape[:2]
+        g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        if (w, h) != (1280, 720):
+            g = cv2.resize(g, (1280, 720))
+        band = g[440:540, 380:900]
+        r = cv2.matchTemplate(band, t, cv2.TM_CCOEFF_NORMED)
+        return float(r.max()) >= 0.75
+    except Exception:
+        return False
 
 
 def same_picture_ignoring_banner(img_a, img_b):
@@ -232,7 +250,14 @@ def process_dot(win, dot, tab_index, name):
         eo.press_at(win, SINGLE_TAB, 1.2)
         img = eo.wait_for(lambda im: eo.enhance_screen_open(im, win), 4)
     if img is None:
-        cv2.imwrite("debug_enhance_screen.png", capture_window(win))
+        raw = capture_window(win)
+        if empty_enhance_screen(raw):
+            # the enhance screen opened with no target item ("select an item to engrave"): the engraving scroll for it is gone
+            print("  enhance screen is empty (no scroll for this item) -> need scrolls")
+            pyautogui.press("esc")
+            back_to_collection(win, tab_index)
+            return "need_scrolls"
+        cv2.imwrite("debug_enhance_screen.png", raw)
         print("  the enhance screen was not recognized (saved debug_enhance_screen.png)")
         pyautogui.press("esc")
         return "fail"
