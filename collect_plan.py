@@ -265,49 +265,58 @@ def remaining(win, plan=None):
         mine = [sl for sl in slots if sl["tab"] == key and not sl.get("done")]
         if not mine:
             continue
-        click_n(win, tab_xy[0], tab_xy[1], 1.2)
-        click_n(win, TAB_INCOMPLETE[0], TAB_INCOMPLETE[1], 1.0)
-        pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
-        for _ in range(6):
-            pyautogui.scroll(15 * WHEEL)
-            time.sleep(0.4)
-        matched = set()
-        stale = 0
-        pages = 0
-        finished = False
-        while pages < 40:
-            img = shot(win)
-            if on_field(img):
-                raise NotInCollection("the collection screen is not open (field screen is showing)")
-            cs = row_centers(img)
-            new = 0
-            for y in cs:
-                if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
-                    continue
-                cur = sig(img, y)
-                for name, ref in sigs.items():
-                    if ref is None or not name.startswith("plan_debug/sig_%s_" % key):
-                        continue
-                    if same(ref, cur):
-                        if name not in matched:
-                            new += 1
-                        matched.add(name)
-                        for sl in mine:
-                            if sl["sig"] == name and slot_registered(img, sl["x"], y):
-                                sl["done"] = True
-                        break
-            pages += 1
-            stale = stale + 1 if new == 0 else 0
-            if stale >= 2:
-                finished = True
-                break
+        for attempt in range(3):
+            click_n(win, tab_xy[0], tab_xy[1], 1.2)
+            click_n(win, TAB_INCOMPLETE[0], TAB_INCOMPLETE[1], 1.0)
             pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
-            pyautogui.scroll(-16 * WHEEL)
-            time.sleep(0.8)
-        if finished:
-            for sl in mine:
-                if sl["sig"] not in matched:
-                    sl["done"] = True            # the whole row left the incomplete list: complete
+            for _ in range(6):
+                pyautogui.scroll(15 * WHEEL)
+                time.sleep(0.4)
+            matched = set()
+            rows_seen = 0
+            stale = 0
+            pages = 0
+            finished = False
+            while pages < 40:
+                img = shot(win)
+                if on_field(img):
+                    raise NotInCollection("the collection screen is not open (field screen is showing)")
+                cs = row_centers(img)
+                rows_seen += len(cs)
+                new = 0
+                for y in cs:
+                    if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
+                        continue
+                    cur = sig(img, y)
+                    for name, ref in sigs.items():
+                        if ref is None or not name.startswith("plan_debug/sig_%s_" % key):
+                            continue
+                        if same(ref, cur):
+                            if name not in matched:
+                                new += 1
+                            matched.add(name)
+                            for sl in mine:
+                                if sl["sig"] == name and slot_registered(img, sl["x"], y):
+                                    sl["done"] = True
+                            break
+                pages += 1
+                stale = stale + 1 if new == 0 else 0
+                if stale >= 2:
+                    finished = True
+                    break
+                pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
+                pyautogui.scroll(-16 * WHEEL)
+                time.sleep(0.8)
+            if finished and (matched or rows_seen == 0):
+                for sl in mine:
+                    if sl["sig"] not in matched:
+                        sl["done"] = True            # the whole row left the incomplete list: complete
+                break
+            if finished:
+                # rows are visible but none of them is a planned one: probably the wrong tab/list is showing -> look again
+                log("%s: no planned row recognised in the list (attempt %d of 3) -> opening the tab again" % (key, attempt + 1))
+                continue
+            break
         log("%s: %d of %d planned slots still open" % (key, sum(1 for sl in slots if sl["tab"] == key and not sl.get("done")),
                                                       sum(1 for sl in slots if sl["tab"] == key)))
     json.dump(plan, open(PLAN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
