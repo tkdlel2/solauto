@@ -156,7 +156,8 @@ def _collection_phase_inner(win, cfg):
         return "fail"
     budget = int(cfg.get("max_actions_per_round", 40))
     outcome = "done"
-    for idx, name in ((1, "Unengraved tab"), (2, "Engraved tab")):
+    tabs = ((4, "Favorites tab"),) if cfg.get("favorites_only", True) else ((1, "Unengraved tab"), (2, "Engraved tab"))
+    for idx, name in tabs:
         H.status("collection: " + name)
         result, budget = EL.work_tab(win, idx, name, budget)
         H.log("%s -> %s" % (name, result))
