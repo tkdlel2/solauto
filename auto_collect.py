@@ -67,13 +67,17 @@ def sleep_checked(sec):
         time.sleep(1)
 
 
-HUD_BOX = (100, 165, 260, 192)      # character name / level text at the top left: only visible on the field screen
-HUD_FILE = "hud_tpl.png"
+HUD_BOX = (22, 45, 92, 115)         # level circle at the top left: only visible on the field screen (windows cover it)
+HUD_FILE = "hud2.png"
+
+
+def _edges(g):
+    return cv2.Canny(cv2.GaussianBlur(g, (3, 3), 0), 60, 160)
 
 
 def _hud_gray(img):
     x0, y0, x1, y1 = HUD_BOX
-    return cv2.cvtColor(img[y0 - 4:y1 + 4, x0 - 6:x1 + 6], cv2.COLOR_BGR2GRAY)
+    return _edges(cv2.cvtColor(img[y0 - 5:y1 + 5, x0 - 5:x1 + 5], cv2.COLOR_BGR2GRAY))
 
 
 def learn_hud(img):
@@ -83,7 +87,7 @@ def learn_hud(img):
     f = hp_fraction(img)
     if f is not None and f > 0.5:
         x0, y0, x1, y1 = HUD_BOX
-        cv2.imwrite(HUD_FILE, cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY))
+        cv2.imwrite(HUD_FILE, _edges(cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)))
         log("learned the field HUD picture")
 
 
@@ -95,12 +99,15 @@ def hud_present(img):
     if t is None:
         return True
     res = cv2.matchTemplate(_hud_gray(img), t, cv2.TM_CCOEFF_NORMED)
-    return float(res.max()) >= 0.55
+    return float(res.max()) >= 0.45
 
 
 def close_windows(win, tries=4):
     """A window (collection, bag, map ...) is open on top of the field: press its X until the HUD is back."""
     for _ in range(tries):
+        if hud_present(shot(win)):
+            return True
+        time.sleep(1.0)
         if hud_present(shot(win)):
             return True
         log("a window is open on the field screen -> closing it")
