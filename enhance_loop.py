@@ -119,6 +119,8 @@ def row_has_keyword(img, win, y):
     strong = [n for n in ("kw_reduction", "kw_defense", "kw_recovery") if n in found]
     if strong:
         return strong[0]
+    if "kw_damage" in found and any(n in found for n in ("ex_melee", "ex_magic")):
+        return "ex_dmg"                          # plain melee / magic DAMAGE slot: never registered, never enhanced
     if "kw_damage" in found and not any(n.startswith("ex_") for n in found):
         return "kw_damage"
     return None
@@ -154,6 +156,9 @@ def process_dot_p(win, dot, tab_index, name):
     pri = row_is_priority(img, win, dot[1] + 18 * s)
     if pri == "ex_pvp":
         print("  PVP slot -> not registered, not enhanced (its items get dismantled)")
+        return "skipped"
+    if pri == "ex_dmg":
+        print("  melee / magic damage slot -> not registered, not enhanced (its items get dismantled)")
         return "skipped"
     old = eo.MAX_LEVEL
     if pri:

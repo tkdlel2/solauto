@@ -31,6 +31,35 @@ import pyautogui  # noqa: E402
 
 pyautogui.FAILSAFE = False
 
+
+class StopNow(BaseException):
+    """Raised inside the bot at its next mouse/keyboard action once the Delete key was pressed.
+    (BaseException so that the bot's own 'except Exception' blocks cannot swallow it.)"""
+
+
+STOP_FLAG = threading.Event()
+
+
+def _install_stop_hooks():
+    """Every mouse / keyboard action of the bot first checks STOP_FLAG. Releasing actions (keyUp / mouseUp) stay allowed."""
+    for name in ("press", "moveTo", "moveRel", "click", "doubleClick", "rightClick", "keyDown", "mouseDown",
+                 "scroll", "dragTo", "write", "typewrite", "hotkey"):
+        orig = getattr(pyautogui, name, None)
+        if orig is None or getattr(orig, "_solauto_wrapped", False):
+            continue
+
+        def make(o):
+            def wrapper(*a, **k):
+                if STOP_FLAG.is_set():
+                    raise StopNow()
+                return o(*a, **k)
+            wrapper._solauto_wrapped = True
+            return wrapper
+        setattr(pyautogui, name, make(orig))
+
+
+_install_stop_hooks()
+
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
@@ -251,7 +280,8 @@ class App:
         ttk.Label(root, textvariable=self.status, font=("맑은 고딕", 10, "bold")).pack(anchor="w", padx=14)
         self.logbox = tk.Text(root, height=10, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.logbox.pack(fill="both", expand=True, padx=14, pady=(2, 10))
-        ttk.Label(root, text="돌아가는 동안 마우스와 키보드를 건드리지 마세요.", foreground="#b71c1c").pack(pady=(0, 6))
+        ttk.Label(root, text="돌아가는 동안 마우스와 키보드를 건드리지 마세요.  (즉시 멈추기: 키보드 Delete)", foreground="#b71c1c").pack(pady=(0, 6))
+        threading.Thread(target=self.watch_delete_key, daemon=True).start()
         self.poll_log()
         if self.pos in ("lt", "lb", "rt", "rb"):          # restore last corner (clamped to this computer's screen)
             self.root.after(200, lambda: self.move_to(self.pos, warn=False))
@@ -376,6 +406,7 @@ class App:
         self.save()
         self.do_update()
         self.stop_event.clear()
+        STOP_FLAG.clear()
         self.running = True
         self.btn.config(text="정지", bg="#c62828", state="normal")
         self.thread = threading.Thread(target=self.worker, args=(loop,), daemon=True)
@@ -407,6 +438,14 @@ class App:
                     res = runner.run_round(win, cfg)
                     if res == "stop":
                         break
+                except StopNow:
+                    try:
+                        sys.modules["helpdesk"].log("=== STOPPED at once by the Delete key ===")
+                    except Exception:
+                        pass
+                    self.release_inputs()
+                    self.set_status("Delete 키로 즉시 멈췄어요")
+                    break
                 except Exception:
                     try:
                         sys.modules["helpdesk"].log("ERROR in the round:\n" + traceback.format_exc())
@@ -423,6 +462,34 @@ class App:
                     time.sleep(1)
         finally:
             self.root.after(0, self.finish)
+
+    def release_inputs(self):
+        """After an abrupt stop make sure no mouse button or key stays pressed."""
+        for fn, arg in ((pyautogui.mouseUp, None), (pyautogui.keyUp, "i")):
+            try:
+                fn() if arg is None else fn(arg)
+            except BaseException:
+                pass
+
+    def watch_delete_key(self):
+        """Global hotkey: pressing Delete (also while the game has the focus) stops the program at once."""
+        try:
+            import ctypes
+            get_state = ctypes.windll.user32.GetAsyncKeyState
+        except Exception:
+            return                                            # not Windows: no hotkey
+        was_down = False
+        while True:
+            try:
+                down = bool(get_state(0x2E) & 0x8000)         # VK_DELETE
+                if down and not was_down and self.running:
+                    STOP_FLAG.set()
+                    self.stop_event.set()
+                    self.set_status("Delete 키 눌림 - 멈추는 중...")
+                was_down = down
+            except Exception:
+                pass
+            time.sleep(0.03)
 
     def sleep(self, sec):
         end = time.time() + sec
