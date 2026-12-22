@@ -165,11 +165,29 @@ def ground_of_tile(win, x, y, tag):
             close_popup(win)
         return None, "other continent (far)"
     n = None
-    for _ in range(3):
+    for _ in range(2):
         n = selected_ground(win, tag)
         if n is not None:
             break
         time.sleep(0.8)
+    if n is None:
+        # the map may show the Favorites sub-tab (only starred grounds): switch to "Region info" and look through the list
+        click_n(win, GN.TAB_REGION_INFO[0], GN.TAB_REGION_INFO[1], 1.2)
+        for _ in range(2):
+            n = selected_ground(win, tag)
+            if n is not None:
+                break
+            time.sleep(0.6)
+        if n is None:
+            try:
+                GN.to_top(win)
+                for _ in range(24):
+                    n = selected_ground(win, tag)
+                    if n is not None:
+                        break
+                    GN._wheel(win, 3)
+            except Exception as e:
+                log("   list search failed: %s" % e)
     click_n(win, GN.CLOSE_X[0], GN.CLOSE_X[1], 1.2)             # back to the collection
     if popup_is_open(shot(win)):
         close_popup(win)
