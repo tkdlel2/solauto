@@ -22,7 +22,7 @@ MAX_PLUS = 6          # slots that need +7 or more are not hunted for (normal sl
 
 PLAN_FILE = "hunt_plan.json"
 MAX_MAP = 39
-TABS = [("비각인", (235, 110)), ("각인", (374, 110)), ("즐겨찾기", (653, 110))]   # top tabs the bot uses (never "All")
+TABS = [("즐겨찾기", (653, 110))]   # only the favorites (starred rows): the user stars what the program should collect
 TABKEY = {"비각인": "unengraved", "각인": "engraved", "즐겨찾기": "fav"}
 TAB_INCOMPLETE = (178, 664)            # "incomplete" tab at the bottom left of the collection screen
 LIST_X = (95, 330)                     # name text of a row
