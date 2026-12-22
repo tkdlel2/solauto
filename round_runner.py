@@ -286,6 +286,9 @@ def dismantle_phase(win, cfg, include_collectable=False):
     return result
 
 
+POOR = False   # set when scrolls could not be bought (not enough Nine)
+
+
 def buy_scrolls(win, cfg):
     """Shop (N) -> 나인 tab -> 장비 강화 주문서 (각인) -> +10 clicks -> Space. Positions are fractions of the window,
     measured on the real shop screens (1280x720)."""
@@ -331,6 +334,13 @@ def buy_scrolls(win, cfg):
             except Exception:
                 pass
             H.log("buy_scrolls: after the button click the screen changed by %.1f" % diff)
+            if diff < 4.0:
+                global POOR
+                POOR = True
+                H.log("buy_scrolls: purchase did not happen (not enough Nine?) -> poor mode")
+                pyautogui.press("esc"); time.sleep(0.8)         # close the purchase window
+                pyautogui.press("esc"); time.sleep(0.8)         # leave the shop (do NOT press a third time: exit dialog)
+                return "A"
         else:
             H.log("buy_scrolls: purchase confirmed (screen changed by %.1f)" % diff)
         D.real_click(win, *at(0.5, 0.5)); time.sleep(0.8)       # close any reward popup
@@ -348,6 +358,8 @@ def buy_scrolls(win, cfg):
 # ------------------------------------------------------------------ one round
 
 def run_round(win, cfg):
+    global POOR
+    POOR = False
     H.log("=== round start ===")
     close_left_panel(win)
     try:
@@ -384,6 +396,14 @@ def run_round(win, cfg):
             if buy_scrolls(win, cfg) == "B":
                 return "stop"
             EL.SCROLLS_FRESH = True
+            if POOR:
+                # not enough Nine for scrolls: dismantle what is in the bag, then tell the caller to go and earn Nine
+                close_collection(win)
+                close_left_panel(win)
+                if cfg.get("dismantle", True):
+                    H.log("dismantle result: %s" % dismantle_phase(win, cfg, include_collectable=False))
+                H.log("=== round end (poor) ===")
+                return "poor"
             # try the collection again right away with the new scrolls (one time)
             close_collection(win)
             close_left_panel(win)

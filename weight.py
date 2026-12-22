@@ -149,8 +149,13 @@ def weight_now(win):
 def sample(win):
     """Saves what the program sees (for naming the digits once)."""
     os.makedirs(SAMPLE_DIR, exist_ok=True)
-    img = open_bag(win)
     ts = time.strftime("%H%M%S")
+    try:
+        import gold as GD
+        GD.sample(win)                         # also saves the field screen + the Nine number pictures (gold_samples/)
+    except Exception as e:
+        log("gold sample failed: %s" % e)
+    img = open_bag(win)
     x0, y0, x1, y1 = REGION
     cv2.imwrite(os.path.join(SAMPLE_DIR, "region_%s.png" % ts), img[y0:y1, x0:x1])
     gl = glyphs(img)

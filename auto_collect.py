@@ -164,6 +164,42 @@ def ground_left(win, g):
         return None
 
 
+FARM_GROUND = 40                   # "Cursed Mountains": the money ground (Nine is farmed here when the scrolls cannot be bought)
+FARM_TARGET = 1000000              # go back to the collection work when this much Nine is reached
+FARM_MAX_MIN = 60                  # safety: when Nine cannot be read, farm at most this long
+
+
+def farm_money(win, cfg):
+    """Hunt on FARM_GROUND until the Nine reach FARM_TARGET (or FARM_MAX_MIN minutes). Returns 'ok', 'low', 'dead' or 'fail'."""
+    import importlib
+    try:
+        import gold as GD
+        GD = importlib.reload(GD)
+    except Exception:
+        GD = None
+    if not GN.goto(win, FARM_GROUND):
+        log("could not go to the money ground %d" % FARM_GROUND)
+        return "fail"
+    end = time.time() + FARM_MAX_MIN * 60
+    while time.time() < end:
+        v = watch(win, 120, FARM_GROUND)
+        if v != "ok":
+            return v
+        n = None
+        try:
+            n = GD.read_gold(shot(win)) if GD else None
+        except Exception as e:
+            log("Nine check failed: %s" % e)
+        if n is None:
+            log("Nine: not readable yet")
+            continue
+        log("Nine: %s" % format(n, ","))
+        if n >= FARM_TARGET:
+            return "ok"
+    log("farming time is over (%d min) -> going back" % FARM_MAX_MIN)
+    return "ok"
+
+
 def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     """Go to ground g, hunt `minutes`, run a round every `round_minutes`. Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
     import round_runner as RR
@@ -196,8 +232,17 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         if why is None:
             continue
         log("ground %d: running a round (%s)" % (g, why))
-        if RR.run_round(win, cfg) == "stop":
+        rr = RR.run_round(win, cfg)
+        if rr == "stop":
             return "stop"
+        if rr == "poor":
+            log("not enough Nine for scrolls -> going to ground %d to earn Nine" % FARM_GROUND)
+            v = farm_money(win, cfg)
+            if v != "ok":
+                return v
+            log("enough Nine again -> back to ground %d" % g)
+            if not GN.goto(win, g):
+                return "fail"
         last_round = time.time()
         left = ground_left(win, g)
         if left == 0:
