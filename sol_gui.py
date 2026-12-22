@@ -577,6 +577,11 @@ class App:
         ttk.Label(c4, text="라운드 간격 분:").pack(side="left")
         self.v_ac_round = tk.StringVar(value="5")
         ttk.Entry(c4, textvariable=self.v_ac_round, width=4).pack(side="left", padx=(4, 0))
+        c0 = ttk.Frame(p3)
+        c0.pack(fill="x", **pad)
+        ttk.Label(c0, text="순서: 1) 메인 탭에서 일반/중요 칸 강화 단계 고르기  2) 아래 큰 버튼 한 번 누르기  (멈춤: Delete 키)",
+                  foreground="#044").pack(anchor="w")
+        ttk.Button(c0, text="▶ 자동 사냥 순환 시작 (즐겨찾기 수집 채우기)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(fill="x", pady=4, ipady=8)
         c5 = ttk.Frame(p3)
         c5.pack(anchor="w", **pad)
         ttk.Button(c5, text="HP 읽기 시험", command=lambda: self.run_test(self.tlog3, self._job_auto, "hp")).pack(side="left")
@@ -584,7 +589,6 @@ class App:
         ttk.Button(c5, text="상자 열기", command=lambda: self.run_test(self.tlog3, self._job_auto, "boxes")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="무게 읽기", command=lambda: self.run_test(self.tlog3, self._job_auto, "wread")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="무게 글자 저장", command=lambda: self.run_test(self.tlog3, self._job_auto, "wsample")).pack(side="left", padx=(8, 0))
-        ttk.Button(c5, text="자동 사냥 순환 시작 (멈춤: Delete)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(side="left", padx=(8, 0))
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
 
@@ -621,11 +625,19 @@ class App:
             gs = [x.strip() for x in self.v_ac_grounds.get().replace(" ", ",").split(",") if x.strip().isdigit()]
             raw = self.v_ac_grounds.get().strip().lower()
             gs = ["plan"] if raw in ("", "plan", "p", "계획", "0") else gs
+            try:
+                import collect_plan as _CP
+                os.environ['SOL_MAX_PLUS'] = str(max(int(self.v_lvn.get()), int(self.v_lvp.get())))
+                _CP.MAX_PLUS = int(os.environ['SOL_MAX_PLUS'])
+            except Exception:
+                pass
             arg = (gs or ["39"], float(self.v_ac_min.get() or 15), float(self.v_ac_round.get() or 5))
             A.main("run", arg, self.make_cfg())
         elif mode == "plan":
             import collect_plan as CP
             CP = _il.reload(CP)
+            os.environ['SOL_MAX_PLUS'] = str(max(int(self.v_lvn.get()), int(self.v_lvp.get())))
+            CP.MAX_PLUS = int(os.environ['SOL_MAX_PLUS'])
             CP.main("build", 60)
         elif mode in ("boxes", "boxscan"):
             import open_boxes as OBX

@@ -10,7 +10,8 @@ from fav_cleanup import (shot, click_n, tile_xs, has_monster_link, popup_is_open
 import ground_nav as GN
 from fav_cleanup import tile_level
 
-MAX_PLUS = 6          # slots that need +7 or more are not hunted for (normal slots +5, important slots +6 at most)
+import os as _os
+MAX_PLUS = int(_os.environ.get('SOL_MAX_PLUS', '6'))          # slots that need +7 or more are not hunted for (normal slots +5, important slots +6 at most)
 
 
 # collect_plan.py - builds the hunting plan from the COLLECTION screen:
