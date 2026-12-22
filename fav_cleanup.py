@@ -154,12 +154,34 @@ def tower_score(img, row_y):
     return float(cv2.matchTemplate(gray, _TOWER_TPL, cv2.TM_CCOEFF_NORMED).max())
 
 
+_SKY_B64 = "iVBORw0KGgoAAAANSUhEUgAAACQAAAASCAAAAAAWSCP0AAABtElEQVQoFSXBP29NARzH4c/3d9oKOhjagfRcfQmSrqQWkaaiBolBYrGIrZre074B7rnVhMTMoKPV0EmE+FMRGjYxiUQTirgYrvP7upfnUQlSIv4JGkKkZSjSDIVKpEQySoGBMNEILMtEolJgECaSgSItoUbggiZSUkvYF+/vKKsu1tJ1YSkjY/TIVqRXO9GoxckpHej1ub1cC5bWhaMRjv1n7gpVnWg0TYNcNFCtOZrlbwb09mnhqdO3ZmZy8hqohPG5Q78fvKPqCqXDLozlhdH328lKx6hFnP34ZPLcxtf2bu/ZcWFkYGN23+aFl9u5ehU0ncXiejK386pdq9ibYkic6m32x09s/lztKFVKV272Nf9hu6qJsfOAzNabkT+RDMw+lFXKC78eH5y/01vpRPLf0f5zqL4YNNE1OpzsOdb68eiT2l1r5FKPgbEXr1PtWpj2mqUSIomEqoaxyzeKRpiBlVoJy2uESoEJ46prjS5+Zuj7Pah2jTxRg6bThE0kYUOkjCxDpAATKmWEGVA4kQWYsKFIpZBKIFIWloVBhsiw1CCDpJKChshIIgEZIqFoKNIM6S8XDNgt78ORGgAAAABJRU5ErkJggg=="
+_SKY_TPL = None
+SKY_MIN = 0.78            # the words "Sky Island" (하늘섬) of a source row; this area is not used either
+
+
+def sky_score(img, row_y):
+    """Best match of the words "Sky Island" in one row; several sizes are tried because the game window may be scaled."""
+    global _SKY_TPL
+    if _SKY_TPL is None:
+        base = cv2.imdecode(np.frombuffer(base64.b64decode(_SKY_B64), np.uint8), cv2.IMREAD_GRAYSCALE)
+        _SKY_TPL = [cv2.resize(base, None, fx=f, fy=f, interpolation=cv2.INTER_CUBIC) for f in (0.97, 1.0, 1.033, 1.07)]
+    gray = cv2.cvtColor(img[row_y - 16: row_y + 16, POPUP_NUM_X[0]: POPUP_NUM_X[1]], cv2.COLOR_BGR2GRAY)
+    best = 0.0
+    for t in _SKY_TPL:
+        if gray.shape[0] < t.shape[0] or gray.shape[1] < t.shape[1]:
+            continue
+        best = max(best, float(cv2.matchTemplate(gray, t, cv2.TM_CCOEFF_NORMED).max()))
+    return best
+
+
 def read_map_class(img, row_y):
     """Reads the number at the start of the map text in one row of the source list.
     Returns (class, text) with class 'ok' / 'far' / 'unknown' / 'empty'."""
     x0, x1 = POPUP_NUM_X
     if tower_score(img, row_y) >= TOWER_MIN:
         return "far", "tower"          # the user does not use this area -> counts like a far map
+    if sky_score(img, row_y) >= SKY_MIN:
+        return "far", "sky island"     # same for the Sky Island areas
     gl = segment(img, x0, row_y - 20, x1, row_y + 20)
     if not gl:
         return "empty", ""
