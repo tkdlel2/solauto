@@ -9,6 +9,7 @@ import importlib
 import json
 import os
 import random
+import subprocess
 import sys
 import threading
 import time
@@ -65,6 +66,7 @@ MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
 CONFIG = os.path.join(BASE, "config.json")
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
+RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
 
 
 def load_cfg():
@@ -200,13 +202,26 @@ def url_apply(base_url, changed):
     return done, bad
 
 
+class _UiWriter:
+    """Sends print() text of a test job into a text box of the window."""
+    def __init__(self, app, box):
+        self.app, self.box = app, box
+
+    def write(self, text):
+        if text:
+            self.app.root.after(0, lambda t=text: self.app.tappend(self.box, t))
+
+    def flush(self):
+        pass
+
+
 class App:
     def __init__(self, root):
         self.root = root
         root.title("솔 인챈트 자동화")
-        root.geometry("520x635")
+        root.geometry("540x800")
         root.resizable(False, False)
-        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0}
+        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0, "auto": True, "lv_norm": 5, "lv_pri": 6}
         try:
             with open(UI_SETTINGS, "r", encoding="utf-8") as f:
                 s.update(json.load(f))
@@ -220,6 +235,13 @@ class App:
         self.v_limit = tk.StringVar(value=str(s.get("limit", 0)))
         self.v_src = tk.StringVar(value=s.get("src", ""))
         self.v_url = tk.StringVar(value=s.get("url", ""))
+        self.v_auto = tk.BooleanVar(value=bool(s.get("auto", True)))
+        self.v_lvn = tk.IntVar(value=self._clamp(s.get("lv_norm", 5), 3, 5, 5))
+        self.v_lvp = tk.IntVar(value=self._clamp(s.get("lv_pri", 6), 4, 7, 6))
+        self.test_busy = False
+        self._deadline_override = None
+        self.restart_n = 0
+        self.resume = self.read_resume()
         self.pos = s.get("pos", "")
         self.running = False
         self.stop_event = threading.Event()
@@ -227,7 +249,11 @@ class App:
         self.status = tk.StringVar(value="멈춤")
 
         pad = {"padx": 14, "pady": 5}
-        fp = ttk.LabelFrame(root, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
+        self.nb = ttk.Notebook(root)
+        self.nb.pack(fill="both", expand=True)
+        main = ttk.Frame(self.nb)
+        self.nb.add(main, text="  메인  ")
+        fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
         fp.pack(fill="x", **pad)
         rp = ttk.Frame(fp)
         rp.pack(anchor="w", padx=10, pady=4)
@@ -235,7 +261,7 @@ class App:
             ttk.Button(rp, text=label, width=11,
                        command=lambda c=corner: self.move_to(c)).pack(side="left", padx=(0, 6))
 
-        f1 = ttk.LabelFrame(root, text="할 일 (체크하면 켜짐)")
+        f1 = ttk.LabelFrame(main, text="할 일 (체크하면 켜짐)")
         f1.pack(fill="x", **pad)
         ttk.Checkbutton(f1, text="수집  (등록 / 강화)", variable=self.v_collect,
                         command=self.save).pack(anchor="w", padx=10, pady=3)
@@ -244,7 +270,24 @@ class App:
         ttk.Checkbutton(f1, text="    분해만 할 때: 수집 등록 가능 아이템도 분해",
                         variable=self.v_leftover, command=self.save).pack(anchor="w", padx=10, pady=3)
 
-        f2 = ttk.LabelFrame(root, text="확인 간격 (분)")
+        fl = ttk.LabelFrame(main, text="강화 한도 (+ 몇 강까지 올릴지)")
+        fl.pack(fill="x", **pad)
+        r1 = ttk.Frame(fl)
+        r1.pack(anchor="w", padx=10, pady=(4, 0))
+        ttk.Label(r1, text="일반 칸      ").pack(side="left")
+        for n in (3, 4, 5):
+            ttk.Radiobutton(r1, text="%d강" % n, value=n, variable=self.v_lvn,
+                            command=self.on_levels).pack(side="left", padx=(0, 10))
+        r2 = ttk.Frame(fl)
+        r2.pack(anchor="w", padx=10, pady=(2, 0))
+        ttk.Label(r2, text="중요 칸      ").pack(side="left")
+        for n in (4, 5, 6, 7):
+            ttk.Radiobutton(r2, text="%d강" % n, value=n, variable=self.v_lvp,
+                            command=self.on_levels).pack(side="left", padx=(0, 10))
+        ttk.Label(fl, text="중요 칸 = 대미지 리덕션 / 방어력 / 회복량 / 원거리 대미지 / 무기 대미지 / DEX / 회피.  (7강은 주문서가 아주 많이 들어요)",
+                  foreground="#555", wraplength=490, justify="left").pack(anchor="w", padx=10, pady=(2, 6))
+
+        f2 = ttk.LabelFrame(main, text="확인 간격 (분)")
         f2.pack(fill="x", **pad)
         row = ttk.Frame(f2)
         row.pack(anchor="w", padx=10, pady=6)
@@ -254,7 +297,6 @@ class App:
         ttk.Label(row, text="최대").pack(side="left")
         e2 = ttk.Entry(row, textvariable=self.v_max, width=6)
         e2.pack(side="left", padx=(4, 14))
-        ttk.Label(row, text="(같게 쓰면 그 간격 그대로, 다르게 쓰면 그 사이 랜덤)").pack(side="left")
         e1.bind("<FocusOut>", lambda e: self.save())
         e2.bind("<FocusOut>", lambda e: self.save())
 
@@ -263,11 +305,13 @@ class App:
         ttk.Label(row2, text="사용 시간 제한").pack(side="left")
         e5 = ttk.Entry(row2, textvariable=self.v_limit, width=6)
         e5.pack(side="left", padx=(4, 4))
-        ttk.Label(row2, text="시간   (0 = 제한 없음. [시작]을 누른 때부터 계산해서, 시간이 되면 자동으로 멈춤)").pack(side="left")
+        ttk.Label(row2, text="시간").pack(side="left")
+        ttk.Label(f2, text="간격: 같게 쓰면 그 간격 그대로, 다르게 쓰면 그 사이 랜덤.   사용 시간 제한: 0 = 제한 없음, [시작]을 누른 때부터 계산해서 시간이 되면 자동으로 멈춤.",
+                  foreground="#555", wraplength=490, justify="left").pack(anchor="w", padx=10, pady=(0, 6))
         e5.bind("<FocusOut>", lambda e: self.save())
 
         if FROZEN:
-            f4 = ttk.LabelFrame(root, text="업데이트 받을 곳")
+            f4 = ttk.LabelFrame(main, text="업데이트 받을 곳")
             f4.pack(fill="x", **pad)
             ttk.Label(f4, text="인터넷 주소 (예: https://raw.githubusercontent.com/아이디/저장소/main)").pack(anchor="w", padx=10)
             e4 = ttk.Entry(f4, textvariable=self.v_url)
@@ -277,8 +321,10 @@ class App:
             e3 = ttk.Entry(f4, textvariable=self.v_src)
             e3.pack(fill="x", padx=10, pady=(0, 6))
             e3.bind("<FocusOut>", lambda e: self.save())
+            ttk.Checkbutton(f4, text="묻지 않고 자동으로 업데이트 받기 (조작창이 바뀌면 스스로 껐다 켜고 이어서 시작)",
+                            variable=self.v_auto, command=self.save).pack(anchor="w", padx=10, pady=(0, 6))
 
-        f3 = ttk.Frame(root)
+        f3 = ttk.Frame(main)
         f3.pack(fill="x", **pad)
         self.btn = tk.Button(f3, text="시작", font=("맑은 고딕", 14, "bold"), bg="#2e7d32", fg="white",
                              height=2, command=self.toggle)
@@ -286,16 +332,18 @@ class App:
         tk.Button(f3, text="지금 한 번만", font=("맑은 고딕", 11), height=2,
                   command=self.once).pack(side="left", padx=(8, 0))
 
-        ttk.Label(root, textvariable=self.status, font=("맑은 고딕", 10, "bold")).pack(anchor="w", padx=14)
-        self.logbox = tk.Text(root, height=10, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        ttk.Label(main, textvariable=self.status, font=("맑은 고딕", 10, "bold")).pack(anchor="w", padx=14)
+        self.logbox = tk.Text(main, height=10, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.logbox.pack(fill="both", expand=True, padx=14, pady=(2, 10))
-        ttk.Label(root, text="돌아가는 동안 마우스와 키보드를 건드리지 마세요.  (즉시 멈추기: 키보드 Delete)", foreground="#b71c1c").pack(pady=(0, 6))
+        ttk.Label(main, text="돌아가는 동안 마우스와 키보드를 건드리지 마세요.  (즉시 멈추기: 키보드 Delete)", foreground="#b71c1c").pack(pady=(0, 6))
+        self.build_test_pages()
         threading.Thread(target=self.watch_delete_key, daemon=True).start()
         self.poll_log()
         if self.pos in ("lt", "lb", "rt", "rb"):          # restore last corner (clamped to this computer's screen)
             self.root.after(200, lambda: self.move_to(self.pos, warn=False))
         if FROZEN:
             self.root.after(500, self.do_update)
+            self.root.after(3000, self.maybe_resume)
 
     def work_area(self):
         """Usable area of the main screen (excludes the taskbar, wherever it is). Falls back to the full screen."""
@@ -341,19 +389,95 @@ class App:
         except Exception:
             pass
 
-    def do_update(self):
-        """Folder source: copy silently. Internet source: ask 'update now?' and download after Yes."""
-        if not FROZEN:
-            return
+    # ------------------------------------------------------------ automatic update / restart
+    def read_resume(self):
+        """After an automatic restart: remember what to continue (and how many restarts happened in a row)."""
+        try:
+            with open(RESUME_FILE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            os.remove(RESUME_FILE)
+        except Exception:
+            return None
+        if time.time() - float(d.get("ts", 0)) > 180:
+            return None
+        self.restart_n = int(d.get("n", 1))
+        return d
+
+    def maybe_resume(self):
+        d, self.resume = self.resume, None
+        if d and d.get("loop") and not self.running:
+            self._deadline_override = d.get("deadline")
+            self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
+            self.start(loop=True)
+
+    def ulog(self, text):
+        try:
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write("[%s] %s\n" % (time.strftime("%m-%d %H:%M:%S"), text))
+        except Exception:
+            pass
+
+    def auto_update(self):
+        """No questions asked. Downloads changed files. Returns 'restart' when this control window itself was replaced."""
         url = self.v_url.get().strip()
+        if not (FROZEN and url):
+            return None
+        changed, err = url_check(url)
+        if err:
+            self.ulog("auto update: " + err)
+            return None
+        if not changed:
+            return None
+        done, bad = url_apply(url, changed)
+        self.ulog("auto update: %d file(s) updated%s" % (len(done), (" / failed: " + ", ".join(bad)) if bad else ""))
+        self.set_status("자동 업데이트 완료: %d개%s" % (len(done), (" / 실패 %d개" % len(bad)) if bad else ""))
+        if "sol_gui.py" in done:
+            if self.restart_n >= 3:
+                self.ulog("auto update: too many restarts in a row -> not restarting (restart by hand)")
+                return None
+            return "restart"
+        return None
+
+    def restart_app(self, resume_loop=False, deadline=None):
+        """Start a fresh copy of this program, then close this one."""
+        try:
+            with open(RESUME_FILE, "w", encoding="utf-8") as f:
+                json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "n": self.restart_n + 1}, f)
+            env = dict(os.environ)
+            env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"      # the new copy must unpack itself (not reuse this one's temp folder)
+            env.pop("_MEIPASS2", None)
+            subprocess.Popen([sys.executable], env=env, cwd=BASE, close_fds=True,
+                             creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        except Exception as e:
+            try:
+                os.remove(RESUME_FILE)
+            except Exception:
+                pass
+            self.status.set("자동으로 다시 켜지 못했어요 (%s). 직접 껐다 켜 주세요" % (e,))
+            return False
+        self.ulog("auto update: restarting the program")
+        self.root.after(800, lambda: os._exit(0))
+        return True
+
+    def do_update(self, resume_loop=False):
+        """Auto mode: download without asking and restart by itself if needed (returns True when restarting).
+        Otherwise: folder source = copy silently, internet source = ask 'update now?'."""
+        if not FROZEN:
+            return False
+        url = self.v_url.get().strip()
+        if url and self.v_auto.get():
+            if self.auto_update() == "restart":
+                self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
+                return self.restart_app(resume_loop=resume_loop)
+            return False
         if url:
             changed, err = url_check(url)
             if err:
                 self.status.set(err)
-                return
+                return False
             if not changed:
                 self.status.set("최신 버전입니다")
-                return
+                return False
             from tkinter import messagebox
             names = ", ".join(n for n, _ in changed)
             if messagebox.askyesno("업데이트", "새 업데이트가 있어요.\n\n바뀐 파일: %s\n\n지금 받을까요?" % names):
@@ -365,8 +489,191 @@ class App:
                 self.status.set("업데이트를 건너뛰었어요")
         else:
             self.status.set(sync_code(self.v_src.get()))
+        return False
 
     # ------------------------------------------------------------ settings
+    # ------------------------------------------------------------ test pages (tabs 1 and 2)
+    def build_test_pages(self):
+        pad = {"padx": 12, "pady": 5}
+        # ---- tab 1: favorites cleanup
+        p1 = ttk.Frame(self.nb)
+        self.nb.add(p1, text="  1번 즐겨찾기 정리  ")
+        ttk.Label(p1, justify="left", wraplength=500, text=(
+            "수집 화면의 [즐겨찾기] 탭에서 별표를 정리합니다.\n"
+            "- 획득처가 40번 이상 사냥터뿐인 칸, +7 아이템이 있는 칸 = 별표 해제 대상\n"
+            "- 맵 번호를 확실히 못 읽은 칸은 절대 해제하지 않습니다.\n"
+            "먼저 [시험 돌리기]로 결과만 보고, 맞으면 [실제로 해제]를 쓰세요.")).pack(anchor="w", **pad)
+        self.v_fav_real = tk.BooleanVar(value=False)
+        b1 = ttk.Frame(p1)
+        b1.pack(anchor="w", **pad)
+        ttk.Button(b1, text="시험 돌리기 (별표는 안 건드림)", command=lambda: self.run_test(self.tlog1, self._job_fav, True)).pack(side="left")
+        ttk.Button(b1, text="결과 폴더 열기", command=self.open_base).pack(side="left", padx=(8, 0))
+        b2 = ttk.Frame(p1)
+        b2.pack(anchor="w", **pad)
+        ttk.Checkbutton(b2, text="정말로 별표를 해제해도 됩니다", variable=self.v_fav_real).pack(side="left")
+        ttk.Button(b2, text="실제로 해제", command=self.fav_real).pack(side="left", padx=(8, 0))
+        ttk.Label(p1, text="결과: fav_report.txt 와 fav_check 폴더(읽은 번호가 적힌 사진)가 만들어집니다.", foreground="#555").pack(anchor="w", padx=12)
+        self.tlog1 = tk.Text(p1, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog1.pack(fill="both", expand=True, padx=12, pady=8)
+        # ---- tab 2: screen check
+        p2 = ttk.Frame(self.nb)
+        self.nb.add(p2, text="  2번 화면 점검  ")
+        ttk.Label(p2, justify="left", wraplength=500, text=(
+            "게임 창을 제대로 찾는지, 수집 화면과 [즐겨찾기] 탭이 열리는지 확인합니다.\n"
+            "아무것도 바꾸지 않고 화면만 열어 봅니다.")).pack(anchor="w", **pad)
+        ttk.Button(p2, text="화면 점검", command=lambda: self.run_test(self.tlog2, self._job_probe, None)).pack(anchor="w", **pad)
+        self.tlog2 = tk.Text(p2, height=22, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog2.pack(fill="both", expand=True, padx=12, pady=8)
+        ttk.Label(p2, text="돌아가는 동안 마우스를 건드리지 마세요.  (즉시 멈추기: 키보드 Delete)", foreground="#b71c1c").pack(pady=(0, 6))
+        # ---- tab 3: game settings
+        p3 = ttk.Frame(self.nb)
+        self.nb.add(p3, text="  3번 게임 설정  ")
+        ttk.Label(p3, justify="left", wraplength=500, text=(
+            "컬렉션 작업에 필요한 게임 설정을 확인하고 맞춰 줍니다.\n"
+            "- 장비 자동 획득: ALL (흰색/초록도 자동으로 주워야 컬렉션을 채울 수 있어요)\n"
+            "- 자동 획득 무게 제한: 85% 미만,  물약 자동 사용: ON\n"
+            "바꾸기 전의 값은 game_settings_backup.json 에 저장되고, [원래대로]로 되돌릴 수 있어요.")).pack(anchor="w", **pad)
+        self.v_set_ok = tk.BooleanVar(value=False)
+        c1 = ttk.Frame(p3)
+        c1.pack(anchor="w", **pad)
+        ttk.Button(c1, text="현재 설정 읽기 (안 바꿈)", command=lambda: self.run_test(self.tlog3, self._job_settings, "check")).pack(side="left")
+        c2 = ttk.Frame(p3)
+        c2.pack(anchor="w", **pad)
+        ttk.Checkbutton(c2, text="게임 설정을 바꿔도 됩니다", variable=self.v_set_ok).pack(side="left")
+        ttk.Button(c2, text="권장값으로 맞추기", command=lambda: self.settings_change("set")).pack(side="left", padx=(8, 0))
+        ttk.Button(c2, text="원래대로", command=lambda: self.settings_change("restore")).pack(side="left", padx=(8, 0))
+        c3 = ttk.Frame(p3)
+        c3.pack(anchor="w", **pad)
+        ttk.Button(c3, text="사냥터 목록 배우기", command=lambda: self.run_test(self.tlog3, self._job_nav, "learn:0")).pack(side="left")
+        self.v_goto = tk.StringVar(value="15")
+        ttk.Entry(c3, textvariable=self.v_goto, width=4).pack(side="left", padx=(12, 2))
+        ttk.Button(c3, text="번 사냥터 고르기만", command=lambda: self.run_test(self.tlog3, self._job_nav, "select:" + self.v_goto.get())).pack(side="left")
+        ttk.Button(c3, text="번 사냥터로 이동", command=lambda: self.run_test(self.tlog3, self._job_nav, "goto:" + self.v_goto.get())).pack(side="left", padx=(6, 0))
+        self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
+
+    def settings_change(self, mode):
+        if not self.v_set_ok.get():
+            self.status.set("먼저 '게임 설정을 바꿔도 됩니다'에 체크하세요")
+            return
+        self.v_set_ok.set(False)
+        self.run_test(self.tlog3, self._job_settings, mode)
+
+    def _job_settings(self, mode):
+        reload_all()
+        import importlib as _il
+        G = sys.modules.get("game_settings")
+        G = _il.reload(G) if G else _il.import_module("game_settings")
+        G.main(mode)
+        print("\n끝.")
+
+    def _job_nav(self, arg):
+        reload_all()
+        import importlib as _il
+        N = sys.modules.get("ground_nav")
+        N = _il.reload(N) if N else _il.import_module("ground_nav")
+        mode, _, num = arg.partition(":")
+        N.main(mode, num)
+        print("\n끝.")
+
+    def tappend(self, box, text):
+        try:
+            box.config(state="normal")
+            box.insert("end", text)
+            box.see("end")
+            box.config(state="disabled")
+        except Exception:
+            pass
+
+    def open_base(self):
+        try:
+            os.startfile(BASE)
+        except Exception as e:
+            self.status.set("폴더를 열지 못했어요: %s" % e)
+
+    def fav_real(self):
+        if not self.v_fav_real.get():
+            self.status.set("먼저 '정말로 별표를 해제해도 됩니다'에 체크하세요")
+            return
+        self.v_fav_real.set(False)
+        self.run_test(self.tlog1, self._job_fav, False)
+
+    def run_test(self, box, fn, arg):
+        if self.running or self.test_busy:
+            self.status.set("다른 작업이 돌고 있어요. 끝난 뒤에 눌러 주세요")
+            return
+        self.test_busy = True
+        self.running = True                                 # lets the Delete key stop test jobs too
+        self.stop_event.clear()
+        STOP_FLAG.clear()
+        self.btn.config(state="disabled")
+        box.config(state="normal")
+        box.delete("1.0", "end")
+        box.config(state="disabled")
+        self.status.set("시험 작업 진행 중... (멈추려면 Delete)")
+        threading.Thread(target=self._test_thread, args=(box, fn, arg), daemon=True).start()
+
+    def _test_thread(self, box, fn, arg):
+        old = sys.stdout
+        sys.stdout = _UiWriter(self, box)
+        try:
+            fn(arg)
+        except StopNow:
+            print("\n=== Delete 키로 즉시 멈췄어요 ===")
+            self.release_inputs()
+        except Exception:
+            print("\n오류가 났어요 (이 내용을 보내 주세요):\n" + traceback.format_exc())
+        finally:
+            sys.stdout = old
+            self.root.after(0, self._test_done)
+
+    def _test_done(self):
+        self.test_busy = False
+        self.running = False
+        self.btn.config(state="normal")
+        self.status.set("시험 작업이 끝났어요")
+
+    def _job_fav(self, dry):
+        reload_all()
+        F = sys.modules.get("fav_cleanup")
+        F = importlib.reload(F) if F else importlib.import_module("fav_cleanup")
+        F.DRY_RUN = bool(dry)
+        F.main()
+        print("\n끝. fav_report.txt 와 fav_check 폴더를 확인하세요.")
+
+    def _job_probe(self, _arg):
+        reload_all()
+        from bot import find_game_window
+        ra = sys.modules["register_all"]
+        eo = sys.modules["enhance_once"]
+        win = find_game_window()
+        if win is None:
+            print("X 게임 창을 찾지 못했어요 (창 이름이 'SOL: enchant' 인지 확인)")
+            return
+        print("OK 게임 창 찾음: %d x %d, 위치 (%d, %d)" % (win.width, win.height, win.left, win.top))
+        print(("OK" if ra.window_shape_ok(win) else "X ") + " 창 비율 " + ("정상" if ra.window_shape_ok(win) else "이상 - 창 크기를 1280x720 쪽으로 맞춰 주세요"))
+        if eo.open_collection(win):
+            print("OK 수집 화면이 열렸어요")
+            if ra.open_tab(win, 4):
+                print("OK [즐겨찾기] 탭이 열렸어요")
+            else:
+                print("X  [즐겨찾기] 탭을 열지 못했어요 (debug_tab.png 확인)")
+        else:
+            print("X  수집 화면을 열지 못했어요 (debug_menu.png 확인)")
+
+    @staticmethod
+    def _clamp(v, lo, hi, default):
+        try:
+            return max(lo, min(hi, int(v)))
+        except (TypeError, ValueError):
+            return default
+
+    def on_levels(self):
+        """The important-slot limit is never lower than the normal-slot limit."""
+        if self.v_lvp.get() < self.v_lvn.get():
+            self.v_lvp.set(self.v_lvn.get())
+        self.save()
+
     def limit_hours(self):
         try:
             return max(0.0, float(self.v_limit.get().replace(",", ".")))
@@ -387,13 +694,17 @@ class App:
             with open(UI_SETTINGS, "w", encoding="utf-8") as f:
                 json.dump({"collect": self.v_collect.get(), "dismantle": self.v_dismantle.get(),
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
-                           "pos": getattr(self, "pos", ""), "limit": self.limit_hours()}, f)
+                           "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
+                           "lv_norm": int(self.v_lvn.get()), "lv_pri": int(self.v_lvp.get())}, f)
         except Exception:
             pass
 
     def make_cfg(self):
         cfg = load_cfg()
         collect, dismantle = self.v_collect.get(), self.v_dismantle.get()
+        lvn = int(self.v_lvn.get())
+        cfg["max_enhance_level"] = lvn
+        cfg["priority_enhance_level"] = max(lvn, int(self.v_lvp.get()))
         cfg["enhance"] = bool(collect)
         cfg["dismantle"] = bool(dismantle)
         # collection + dismantle: leftovers may be dismantled after the collection pass.
@@ -419,7 +730,8 @@ class App:
             self.status.set("수집이나 분해 중 하나는 체크해야 해요")
             return
         self.save()
-        self.do_update()
+        if self.do_update(resume_loop=loop):
+            return                                  # the program restarts itself after an update of this window
         self.stop_event.clear()
         STOP_FLAG.clear()
         self.running = True
@@ -439,6 +751,10 @@ class App:
             H = None
         hours = self.limit_hours() if loop else 0.0
         t_end = (time.time() + hours * 3600) if hours > 0 else None
+        if loop and self._deadline_override:                 # restarted after an update: keep the original end time
+            t_end = float(self._deadline_override)
+            hours = max(0.0, (t_end - time.time()) / 3600.0)
+        self._deadline_override = None
 
         def time_is_up():
             return t_end is not None and time.time() >= t_end
@@ -481,6 +797,15 @@ class App:
                         pass
                 if not loop:
                     break
+                if FROZEN and self.v_auto.get() and not self.stop_event.is_set():
+                    try:
+                        if self.auto_update() == "restart":
+                            self.set_status("조작창이 업데이트돼서 다시 켜는 중...")
+                            self.root.after(0, lambda: self.restart_app(resume_loop=True, deadline=t_end))
+                            time.sleep(5)
+                            break
+                    except Exception:
+                        pass
                 lo, hi = self.numbers()
                 wait_min = random.uniform(lo, hi)
                 end = time.time() + wait_min * 60

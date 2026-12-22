@@ -149,6 +149,7 @@ def _collection_phase_inner(win, cfg):
     EO.win_global = win
     EL.CONFIRM_ENHANCE = bool(cfg.get("confirm_enhance", False))
     EO.MAX_LEVEL = int(cfg.get("max_enhance_level", 5))
+    EL.PRIORITY_LEVEL = int(cfg.get("priority_enhance_level", 6))
     H.status("collection: opening")
     if not EO.open_collection(win):
         H.log("could not open the collection screen")
