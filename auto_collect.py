@@ -87,47 +87,77 @@ def watch(win, seconds, label):
     return "ok"
 
 
-def run(cfg, grounds, minutes, round_minutes):
+def hunt_ground(win, g, minutes, round_minutes, cfg, state):
+    """Go to ground g, hunt `minutes`, run a round every `round_minutes`. Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
     import round_runner as RR
+    if not GN.goto(win, g):
+        log("could not go to ground %d" % g)
+        return "fail"
+    end = time.time() + minutes * 60
+    while time.time() < end:
+        verdict = watch(win, min(round_minutes * 60, max(5, end - time.time())), g)
+        if verdict != "ok":
+            return verdict
+        log("ground %d: running a round (register / enhance / dismantle)" % g)
+        if RR.run_round(win, cfg) == "stop":
+            return "stop"
+    return "ok"
+
+
+def handle(verdict, g, win, state):
+    """Common reaction to a verdict. Returns True when the whole run must stop."""
+    if verdict == "dead":
+        cv2.imwrite("auto_dead_%s.png" % time.strftime("%H%M%S"), shot(win))
+        log("the character seems DEAD on ground %d -> stopped (picture saved: auto_dead_*.png)" % g)
+        return True
+    if verdict == "stop":
+        log("the round asked to stop")
+        return True
+    if verdict == "low":
+        log("HP too low on ground %d -> remembered as too hard for this character" % g)
+        state["too_hard"].append(g)
+        save_state(state)
+    return False
+
+
+def run(cfg, grounds, minutes, round_minutes):
+    """grounds = list of numbers, or ['plan'] = build the plan from the collection screen (filter + incomplete tab)."""
     import importlib
+    import collect_plan as CP
     importlib.reload(GN)
+    importlib.reload(CP)
     win = find_game_window()
     if win is None:
         log("game window not found")
         return
     state = load_state()
-    grounds = [int(g) for g in grounds if int(g) not in state["too_hard"]] or [int(grounds[0])]
-    log("grounds: %s, %g min each, round every %g min" % (grounds, minutes, round_minutes))
-    i = 0
+    use_plan = (len(grounds) == 1 and str(grounds[0]).lower() in ("plan", "p", "0"))
+    passes = 0
     while True:
-        g = grounds[i % len(grounds)]
-        if not GN.goto(win, g):
-            log("could not go to ground %d -> skipping it" % g)
-            i += 1
-            continue
-        end = time.time() + minutes * 60
-        verdict = "ok"
-        while time.time() < end and verdict == "ok":
-            verdict = watch(win, min(round_minutes * 60, max(5, end - time.time())), g)
-            if verdict != "ok":
-                break
-            log("ground %d: running a round (register / enhance / dismantle)" % g)
-            res = RR.run_round(win, cfg)
-            if res == "stop":
-                log("the round asked to stop")
+        if use_plan:
+            CP.open_collection(win)
+            try:
+                plan = CP.build(win)
+            finally:
+                CP.close_collection(win)
+            gl = sorted(int(k) for k in plan["grounds"])
+            if not gl:
+                log("plan is empty: nothing left to collect on grounds <= %d" % CP.MAX_MAP)
                 return
-        if verdict == "dead":
-            cv2.imwrite("auto_dead_%s.png" % time.strftime("%H%M%S"), shot(win))
-            log("the character seems DEAD on ground %d -> stopped (picture saved: auto_dead_*.png)" % g)
+        else:
+            gl = [int(x) for x in grounds]
+        gl = [g for g in gl if g not in state["too_hard"]]
+        if not gl:
+            log("every ground in the plan was too hard for this character")
             return
-        if verdict == "low":
-            log("HP too low on ground %d -> remembered as too hard, going to the previous ground" % g)
-            state["too_hard"].append(g)
-            save_state(state)
-            grounds = [x for x in grounds if x != g] or [max(1, g - 1)]
-            i = max(0, i - 1)
-            continue
-        i += 1
+        log("pass %d, grounds: %s" % (passes + 1, gl))
+        for g in gl:
+            v = hunt_ground(win, g, minutes, round_minutes, cfg, state)
+            if handle(v, g, win, state):
+                return
+        passes += 1
+        if not use_plan and len(gl) == 1 and False:
+            return
 
 
 def main(mode="hp", arg=None, cfg=None):
