@@ -344,6 +344,23 @@ class App:
         if FROZEN:
             self.root.after(500, self.do_update)
             self.root.after(3000, self.maybe_resume)
+            self.t0 = time.time()
+            self.root.after(300000, self.idle_update)
+
+    def idle_update(self):
+        """Every 5 minutes while NOTHING is running: fetch updates and restart by itself if this window changed.
+        (While a round / test runs nothing is touched; the loop checks between its rounds.)"""
+        try:
+            if time.time() - self.t0 > 600:
+                self.restart_n = 0                      # the last restart worked: allow the next update to restart again
+            if self.v_auto.get() and not self.running and not self.test_busy:
+                if self.auto_update() == "restart":
+                    self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
+                    if self.restart_app(resume_loop=False):
+                        return
+        except Exception:
+            pass
+        self.root.after(300000, self.idle_update)
 
     def work_area(self):
         """Usable area of the main screen (excludes the taskbar, wherever it is). Falls back to the full screen."""
