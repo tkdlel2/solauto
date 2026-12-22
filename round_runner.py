@@ -331,6 +331,15 @@ def run_round(win, cfg):
         if cfg.get("open_boxes", True):
             n = OB.run(win)
             H.log("unidentified equipment opened: %d" % n)
+            if getattr(OB, "LEFT_OVER", False) and cfg.get("dismantle", True):
+                # bag too full to open them: free slots first (dismantle everything NOT registrable), then open again
+                H.log("bag too full to open the unidentified items -> dismantling first to free slots")
+                close_left_panel(win)
+                r0 = dismantle_phase(win, cfg, include_collectable=False)
+                H.log("pre-dismantle result: %s" % r0)
+                close_left_panel(win)
+                n = OB.run(win)
+                H.log("unidentified equipment opened (after freeing slots): %d" % n)
     except Exception as e:
         H.log("opening unidentified equipment failed: %s" % e)
     outcome = "skipped"
