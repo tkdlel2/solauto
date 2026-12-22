@@ -252,7 +252,7 @@ class App:
         self.nb = ttk.Notebook(root)
         self.nb.pack(fill="both", expand=True)
         main = ttk.Frame(self.nb)
-        self.nb.add(main, text="  메인  ")
+        self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
         fp.pack(fill="x", **pad)
         rp = ttk.Frame(fp)
@@ -514,7 +514,7 @@ class App:
         pad = {"padx": 12, "pady": 5}
         # ---- tab 1: favorites cleanup
         p1 = ttk.Frame(self.nb)
-        self.nb.add(p1, text="  1번 즐겨찾기 정리  ")
+        self.nb.add(p1, text="  고급: 즐겨찾기 정리  ")
         ttk.Label(p1, justify="left", wraplength=500, text=(
             "수집 화면의 [즐겨찾기] 탭에서 별표를 정리합니다.\n"
             "- 획득처가 40번 이상 사냥터뿐인 칸, +7 아이템이 있는 칸 = 별표 해제 대상\n"
@@ -534,7 +534,7 @@ class App:
         self.tlog1.pack(fill="both", expand=True, padx=12, pady=8)
         # ---- tab 2: screen check
         p2 = ttk.Frame(self.nb)
-        self.nb.add(p2, text="  2번 화면 점검  ")
+        self.nb.add(p2, text="  고급: 화면 점검  ")
         ttk.Label(p2, justify="left", wraplength=500, text=(
             "게임 창을 제대로 찾는지, 수집 화면과 [즐겨찾기] 탭이 열리는지 확인합니다.\n"
             "아무것도 바꾸지 않고 화면만 열어 봅니다.")).pack(anchor="w", **pad)
@@ -544,7 +544,7 @@ class App:
         ttk.Label(p2, text="돌아가는 동안 마우스를 건드리지 마세요.  (즉시 멈추기: 키보드 Delete)", foreground="#b71c1c").pack(pady=(0, 6))
         # ---- tab 3: game settings
         p3 = ttk.Frame(self.nb)
-        self.nb.add(p3, text="  3번 게임 설정  ")
+        self.nb.add(p3, text="  고급: 시험  ")
         ttk.Label(p3, justify="left", wraplength=500, text=(
             "컬렉션 작업에 필요한 게임 설정을 확인하고 맞춰 줍니다.\n"
             "- 장비 자동 획득: ALL (흰색/초록도 자동으로 주워야 컬렉션을 채울 수 있어요)\n"
@@ -591,6 +591,35 @@ class App:
         ttk.Button(c5, text="무게 글자 저장", command=lambda: self.run_test(self.tlog3, self._job_auto, "wsample")).pack(side="left", padx=(8, 0))
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
+
+        # ---- simple start tab (first tab)
+        p0 = ttk.Frame(self.nb)
+        self.nb.insert(0, p0, text="  ▶ 시작  ")
+        self.v_items = tk.IntVar(value=3)
+        ttk.Label(p0, text="즐겨찾기 수집 자동 채우기", font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=14, pady=(12, 2))
+        ttk.Label(p0, text="게임 화면을 켜 두고, 아래 설정을 고른 뒤 시작 버튼을 한 번 누르세요. 멈춤은 키보드 Delete 키.",
+                  foreground="#444", wraplength=520, justify="left").pack(anchor="w", padx=14)
+        g0 = ttk.LabelFrame(p0, text="설정")
+        g0.pack(fill="x", padx=14, pady=8)
+        q1 = ttk.Frame(g0); q1.pack(anchor="w", padx=10, pady=(6, 0))
+        ttk.Label(q1, text="일반 칸 최대 강화   ").pack(side="left")
+        for n in (3, 4, 5):
+            ttk.Radiobutton(q1, text="%d강" % n, value=n, variable=self.v_lvn, command=self.on_levels).pack(side="left", padx=(0, 10))
+        q2 = ttk.Frame(g0); q2.pack(anchor="w", padx=10, pady=(2, 0))
+        ttk.Label(q2, text="중요 칸 최대 강화   ").pack(side="left")
+        for n in (4, 5, 6, 7):
+            ttk.Radiobutton(q2, text="%d강" % n, value=n, variable=self.v_lvp, command=self.on_levels).pack(side="left", padx=(0, 10))
+        q3 = ttk.Frame(g0); q3.pack(anchor="w", padx=10, pady=(2, 6))
+        ttk.Label(q3, text="5강 이상 한 번에 시도할 개수").pack(side="left", padx=(0, 8))
+        for n in (1, 2, 3, 4):
+            ttk.Radiobutton(q3, text="%d개" % n, value=n, variable=self.v_items).pack(side="left", padx=(0, 10))
+        ttk.Button(p0, text="① 사냥 계획 만들기 (처음 한 번, 즐겨찾기가 바뀌었을 때, 약 15분)",
+                   command=lambda: self.run_test(self.tlog0, self._job_auto, "plan")).pack(fill="x", padx=14, pady=(4, 2), ipady=4)
+        ttk.Button(p0, text="▶ ② 시작 (즐겨찾기 수집 채우기)",
+                   command=lambda: self.run_test(self.tlog0, self._job_auto, "run")).pack(fill="x", padx=14, pady=4, ipady=12)
+        self.tlog0 = tk.Text(p0, height=14, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog0.pack(fill="both", expand=True, padx=14, pady=8)
+        self.nb.select(p0)
 
     def settings_change(self, mode):
         if not self.v_set_ok.get():
@@ -784,6 +813,7 @@ class App:
         lvn = int(self.v_lvn.get())
         cfg["max_enhance_level"] = lvn
         cfg["priority_enhance_level"] = max(lvn, int(self.v_lvp.get()))
+        cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 3
         cfg["enhance"] = bool(collect)
         cfg["dismantle"] = bool(dismantle)
         # collection + dismantle: leftovers may be dismantled after the collection pass.
