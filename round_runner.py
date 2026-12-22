@@ -303,10 +303,36 @@ def buy_scrolls(win, cfg):
         for _ in range(n10):
             D.real_click(win, *at(0.3125, 0.675)); time.sleep(0.5)  # +10
         img = capture_window(win)
+        try:
+            cv2.imwrite("buy_before.png", img)
+        except Exception:
+            pass
         H.log("buy_scrolls: purchase window open, buying %d" % (n10 * 10))
         D.focus_game(win)
         pyautogui.press("space")
         time.sleep(1.5)
+        img2 = capture_window(win)
+        try:
+            cv2.imwrite("buy_after.png", img2)
+        except Exception:
+            pass
+        try:
+            diff = float(np.abs(img.astype(np.int16) - img2.astype(np.int16)).mean())
+        except Exception:
+            diff = 99.0
+        if diff < 4.0:
+            # the screen did not change: the purchase window is still open -> press the buy button itself
+            H.log("buy_scrolls: Space did not buy (screen unchanged, diff %.1f) -> clicking the buy button" % diff)
+            D.real_click(win, *at(0.497, 0.855)); time.sleep(1.5)
+            img3 = capture_window(win)
+            try:
+                cv2.imwrite("buy_after2.png", img3)
+                diff = float(np.abs(img.astype(np.int16) - img3.astype(np.int16)).mean())
+            except Exception:
+                pass
+            H.log("buy_scrolls: after the button click the screen changed by %.1f" % diff)
+        else:
+            H.log("buy_scrolls: purchase confirmed (screen changed by %.1f)" % diff)
         D.real_click(win, *at(0.5, 0.5)); time.sleep(0.8)       # close any reward popup
         pyautogui.press("esc"); time.sleep(0.8)
         pyautogui.press("esc"); time.sleep(0.8)                 # leave shop
