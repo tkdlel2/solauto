@@ -21,6 +21,43 @@ CONFIRM_ENHANCE = True    # True = wait for Enter before every real enhancement.
 MAX_ACTIONS = 40          # stop after this many registrations + enhancements per run
 
 
+# Bulk enhance grid (6 x 3 slots). Auto register fills as many items as it finds; at high levels one success makes
+# the rest of that batch a waste of scrolls, so only the first ITEMS_PER_TRY items stay in the grid.
+ITEMS_PER_TRY = 3
+TRIM_FROM_LEVEL = 5
+_SLOT_X = [zx * 0.993 / 1266 for zx in (459, 528, 597, 667, 737, 806)]
+_SLOT_Y = [zy * 0.9948 / 679 for zy in (352, 421, 490)]
+
+
+def grid_slots():
+    return [(x, y) for y in _SLOT_Y for x in _SLOT_X]
+
+
+def slot_filled(img, win, frac):
+    s = win.width / 1270.0
+    cx, cy = eo.fx(win, frac[0]), eo.fy(win, frac[1])
+    h = int(22 * s)
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    patch = g[cy - h: cy + h, cx - h: cx + h]
+    return patch.size > 0 and float(patch.std()) > 12
+
+
+def trim_items(win, keep):
+    """Click away every item after the first `keep` in the bulk grid. Returns how many are left."""
+    slots = grid_slots()
+    removed = 0
+    for i in range(len(slots) - 1, keep - 1, -1):
+        img = capture_window(win)
+        if slot_filled(img, win, slots[i]):
+            eo.press_at(win, slots[i], 0.45)
+            removed += 1
+    img = capture_window(win)
+    left = sum(1 for f in slots if slot_filled(img, win, f))
+    if removed:
+        print("  bulk grid: removed %d item(s), %d left" % (removed, left))
+    return left
+
+
 def empty_enhance_screen(img):
     """True when the enhance screen shows the message 'select an item to engrave' (nothing selected)."""
     try:
@@ -287,6 +324,15 @@ def process_dot(win, dot, tab_index, name):
         pyautogui.press("esc")
         back_to_collection(win, tab_index)
         return "skipped"
+
+    if number2 >= TRIM_FROM_LEVEL and ITEMS_PER_TRY > 0:
+        trim_items(win, ITEMS_PER_TRY)
+        img = capture_window(win)
+        if not eo.enhance_button_ready(img, win):
+            print("  Enhance button not ready after trimming -> leaving it")
+            pyautogui.press("esc")
+            back_to_collection(win, tab_index)
+            return "skipped"
 
     if CONFIRM_ENHANCE:
         input("  >> ENHANCE to +%d now? (Enter = go, Ctrl+C = cancel) " % number2)
