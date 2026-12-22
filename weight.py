@@ -30,7 +30,9 @@ def bag_is_open(img):
 
 def gold_mask(reg):
     b, g, r = reg[:, :, 0].astype(int), reg[:, :, 1].astype(int), reg[:, :, 2].astype(int)
-    return ((r > 110) & (r - b > 40)).astype(np.uint8)
+    gold = (r > 110) & (r - b > 40)
+    green = (g > 110) & (g - b > 40) & (g - r > 15)      # the text turns green when the bag is light (< 50%)
+    return (gold | green).astype(np.uint8)
 
 
 def glyphs(img):
@@ -61,11 +63,15 @@ def glyphs(img):
 
 
 def _templates():
+    """{digit: [glyph pictures]} - several pictures per digit are allowed: d5.png, d5_1.png, d5_2.png ..."""
     t = {}
-    for d in range(10):
-        p = os.path.join(DIGIT_DIR, "d%d.png" % d)
-        if os.path.exists(p):
-            t[d] = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
+    if not os.path.isdir(DIGIT_DIR):
+        return t
+    for fn in sorted(os.listdir(DIGIT_DIR)):
+        if fn.startswith("d") and fn.endswith(".png") and fn[1].isdigit():
+            g = cv2.imread(os.path.join(DIGIT_DIR, fn), cv2.IMREAD_GRAYSCALE)
+            if g is not None:
+                t.setdefault(int(fn[1]), []).append(g)
     return t
 
 
@@ -85,7 +91,7 @@ def read(img):
     bad = False
     for x, w, h, m in gl:
         a = _norm(m)
-        best = max([(float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1]), d) for d, t in tpl.items()] or [(0.0, -1)])
+        best = max([(float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1]), d) for d, ts in tpl.items() for t in ts] or [(0.0, -1)])
         if best[0] < 0.7:
             bad = True
             _save_unknown(m)
