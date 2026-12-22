@@ -1,0 +1,145 @@
+import json
+import os
+import time
+import cv2
+import numpy as np
+import pyautogui
+from bot import find_game_window
+from fav_cleanup import shot
+import helpdesk as H
+import ground_nav as GN
+
+# auto_collect.py - the hunting loop:  go to a ground -> hunt (auto-hunt) -> every few minutes run one normal round
+#   (register / enhance in the collection, then multi-dismantle) -> next ground.
+#   Safety: HP is watched; when HP gets low the character goes back to the previous (easier) ground and the
+#   too-hard ground is remembered per character in auto_state.json; death stops everything and leaves a picture.
+#   Delete key stops it at once (the GUI raises an exception in the next mouse / keyboard action).
+
+STATE = "auto_state.json"
+HP_BAR = (92, 60, 322, 76)        # x0, y0, x1, y1 of the red HP bar on the 1267x722 picture
+LOW_HP = 0.35                     # below this fraction the ground is too hard
+DEAD_HP = 0.03
+
+
+def log(t):
+    print(t)
+    try:
+        H.log("[auto] " + t)
+    except Exception:
+        pass
+
+
+def load_state():
+    try:
+        return json.load(open(STATE, "r", encoding="utf-8"))
+    except Exception:
+        return {"too_hard": []}
+
+
+def save_state(s):
+    json.dump(s, open(STATE, "w", encoding="utf-8"), ensure_ascii=False)
+
+
+def hp_fraction(img):
+    """Share of the HP bar that is red (None when the bar cannot be seen, e.g. a full screen window is open)."""
+    x0, y0, x1, y1 = HP_BAR
+    band = img[y0:y1, x0:x1].astype(np.int16)
+    b, g, r = band[:, :, 0], band[:, :, 1], band[:, :, 2]
+    red = ((r > 140) & (g < 95) & (b < 95) & (r - g > 70)).mean(axis=0)     # per column: share of red pixels
+    cols = red > 0.5
+    if cols.sum() < 3 and red.max() < 0.2:
+        return 0.0 if looks_like_bar(band) else None
+    idx = np.where(cols)[0]
+    return float((idx.max() + 1) / (x1 - x0)) if len(idx) else 0.0
+
+
+def looks_like_bar(band):
+    """An empty bar is dark with a lighter frame; a missing bar (menu open) is something else - treat as unknown."""
+    return float(band.mean()) < 90
+
+
+def sleep_checked(sec):
+    """Sleep in 1-second steps; pyautogui.moveRel raises when the Delete key was pressed."""
+    end = time.time() + sec
+    while time.time() < end:
+        pyautogui.moveRel(0, 0)
+        time.sleep(1)
+
+
+def watch(win, seconds, label):
+    """Hunt for `seconds`; returns 'ok', 'low' (HP too low) or 'dead'."""
+    end = time.time() + seconds
+    low_n = dead_n = 0
+    while time.time() < end:
+        sleep_checked(10)
+        f = hp_fraction(shot(win))
+        if f is None:
+            continue
+        if f <= DEAD_HP:
+            dead_n += 1
+        else:
+            dead_n = 0
+        low_n = low_n + 1 if f < LOW_HP else 0
+        if dead_n >= 3:
+            return "dead"
+        if low_n >= 3:
+            return "low"
+    return "ok"
+
+
+def run(cfg, grounds, minutes, round_minutes):
+    import round_runner as RR
+    import importlib
+    importlib.reload(GN)
+    win = find_game_window()
+    if win is None:
+        log("game window not found")
+        return
+    state = load_state()
+    grounds = [int(g) for g in grounds if int(g) not in state["too_hard"]] or [int(grounds[0])]
+    log("grounds: %s, %g min each, round every %g min" % (grounds, minutes, round_minutes))
+    i = 0
+    while True:
+        g = grounds[i % len(grounds)]
+        if not GN.goto(win, g):
+            log("could not go to ground %d -> skipping it" % g)
+            i += 1
+            continue
+        end = time.time() + minutes * 60
+        verdict = "ok"
+        while time.time() < end and verdict == "ok":
+            verdict = watch(win, min(round_minutes * 60, max(5, end - time.time())), g)
+            if verdict != "ok":
+                break
+            log("ground %d: running a round (register / enhance / dismantle)" % g)
+            res = RR.run_round(win, cfg)
+            if res == "stop":
+                log("the round asked to stop")
+                return
+        if verdict == "dead":
+            cv2.imwrite("auto_dead_%s.png" % time.strftime("%H%M%S"), shot(win))
+            log("the character seems DEAD on ground %d -> stopped (picture saved: auto_dead_*.png)" % g)
+            return
+        if verdict == "low":
+            log("HP too low on ground %d -> remembered as too hard, going to the previous ground" % g)
+            state["too_hard"].append(g)
+            save_state(state)
+            grounds = [x for x in grounds if x != g] or [max(1, g - 1)]
+            i = max(0, i - 1)
+            continue
+        i += 1
+
+
+def main(mode="hp", arg=None, cfg=None):
+    win = find_game_window()
+    if win is None:
+        log("game window not found")
+        return
+    if mode == "hp":
+        for _ in range(5):
+            f = hp_fraction(shot(win))
+            log("HP bar: %s" % ("not visible" if f is None else "%.0f%%" % (f * 100)))
+            time.sleep(1)
+    elif mode == "run":
+        grounds, minutes, rmin = arg
+        run(cfg, grounds, minutes, rmin)

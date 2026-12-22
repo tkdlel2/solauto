@@ -566,6 +566,21 @@ class App:
         ttk.Entry(c3, textvariable=self.v_goto, width=4).pack(side="left", padx=(12, 2))
         ttk.Button(c3, text="번 사냥터 고르기만", command=lambda: self.run_test(self.tlog3, self._job_nav, "select:" + self.v_goto.get())).pack(side="left")
         ttk.Button(c3, text="번 사냥터로 이동", command=lambda: self.run_test(self.tlog3, self._job_nav, "goto:" + self.v_goto.get())).pack(side="left", padx=(6, 0))
+        c4 = ttk.Frame(p3)
+        c4.pack(anchor="w", **pad)
+        ttk.Label(c4, text="사냥터 번호(쉼표):").pack(side="left")
+        self.v_ac_grounds = tk.StringVar(value="39")
+        ttk.Entry(c4, textvariable=self.v_ac_grounds, width=12).pack(side="left", padx=(4, 8))
+        ttk.Label(c4, text="한 곳 분:").pack(side="left")
+        self.v_ac_min = tk.StringVar(value="15")
+        ttk.Entry(c4, textvariable=self.v_ac_min, width=4).pack(side="left", padx=(4, 8))
+        ttk.Label(c4, text="라운드 간격 분:").pack(side="left")
+        self.v_ac_round = tk.StringVar(value="5")
+        ttk.Entry(c4, textvariable=self.v_ac_round, width=4).pack(side="left", padx=(4, 0))
+        c5 = ttk.Frame(p3)
+        c5.pack(anchor="w", **pad)
+        ttk.Button(c5, text="HP 읽기 시험", command=lambda: self.run_test(self.tlog3, self._job_auto, "hp")).pack(side="left")
+        ttk.Button(c5, text="자동 사냥 순환 시작 (멈춤: Delete)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(side="left", padx=(8, 0))
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
 
@@ -591,6 +606,19 @@ class App:
         N = _il.reload(N) if N else _il.import_module("ground_nav")
         mode, _, num = arg.partition(":")
         N.main(mode, num)
+        print("\n끝.")
+
+    def _job_auto(self, mode):
+        reload_all()
+        import importlib as _il
+        A = sys.modules.get("auto_collect")
+        A = _il.reload(A) if A else _il.import_module("auto_collect")
+        if mode == "run":
+            gs = [x.strip() for x in self.v_ac_grounds.get().replace(" ", ",").split(",") if x.strip().isdigit()]
+            arg = (gs or ["39"], float(self.v_ac_min.get() or 15), float(self.v_ac_round.get() or 5))
+            A.main("run", arg, self.make_cfg())
+        else:
+            A.main("hp")
         print("\n끝.")
 
     def tappend(self, box, text):

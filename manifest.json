@@ -1,5 +1,6 @@
 {
  "files": {
+  "auto_collect.py": "4d039f63d0bcd5e81ada7268354ec411497832be4c3664f59491dd2e2ddad4ce",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
   "enhance_loop.py": "98beade63fe09f5288918ad18637244ec4155842212722962151b273eb525657",
@@ -14,7 +15,7 @@
   "register_all.py": "f6531992445bef569244e990b483f090058ff6755ae8e9a66a979c4c5d94cafb",
   "round_runner.py": "0f8fde1e72e2b4ff2abe8161b78425a30e0a1a8d1cf7154558d977c8fca48093",
   "rr_fix.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
-  "sol_gui.py": "aeaa0811b4b16ff7a6270b0f0413a64c18780d22d5a8bcc7c3d97c35edb61991",
+  "sol_gui.py": "fb8301c5d69d5632bfc5d85b507371d840bb378cfd70825424e613b86e62ba3f",
   "updater.py": "f11d541b4f34549593f3c052d7a5903a2b2b3248cf28deec566910ee889006d0",
   "keywords/ex_magic.png": "21f459c13bc910ba1590ba069d9b447ff313f67b02fba8943e7f2fa5ea464878",
   "keywords/ex_melee.png": "d8c3c3c8ed76e135bb1b4ff8a9317c1c522ec4cb9f82a7e7a79f5da5c90efa74",
