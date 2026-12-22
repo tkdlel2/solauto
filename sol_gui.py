@@ -204,9 +204,9 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("솔 인챈트 자동화")
-        root.geometry("520x590")
+        root.geometry("520x635")
         root.resizable(False, False)
-        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": ""}
+        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0}
         try:
             with open(UI_SETTINGS, "r", encoding="utf-8") as f:
                 s.update(json.load(f))
@@ -217,6 +217,7 @@ class App:
         self.v_leftover = tk.BooleanVar(value=s["leftover"])
         self.v_min = tk.StringVar(value=str(s["min"]))
         self.v_max = tk.StringVar(value=str(s["max"]))
+        self.v_limit = tk.StringVar(value=str(s.get("limit", 0)))
         self.v_src = tk.StringVar(value=s.get("src", ""))
         self.v_url = tk.StringVar(value=s.get("url", ""))
         self.pos = s.get("pos", "")
@@ -256,6 +257,14 @@ class App:
         ttk.Label(row, text="(같게 쓰면 그 간격 그대로, 다르게 쓰면 그 사이 랜덤)").pack(side="left")
         e1.bind("<FocusOut>", lambda e: self.save())
         e2.bind("<FocusOut>", lambda e: self.save())
+
+        row2 = ttk.Frame(f2)
+        row2.pack(anchor="w", padx=10, pady=(0, 6))
+        ttk.Label(row2, text="사용 시간 제한").pack(side="left")
+        e5 = ttk.Entry(row2, textvariable=self.v_limit, width=6)
+        e5.pack(side="left", padx=(4, 4))
+        ttk.Label(row2, text="시간   (0 = 제한 없음. [시작]을 누른 때부터 계산해서, 시간이 되면 자동으로 멈춤)").pack(side="left")
+        e5.bind("<FocusOut>", lambda e: self.save())
 
         if FROZEN:
             f4 = ttk.LabelFrame(root, text="업데이트 받을 곳")
@@ -358,6 +367,12 @@ class App:
             self.status.set(sync_code(self.v_src.get()))
 
     # ------------------------------------------------------------ settings
+    def limit_hours(self):
+        try:
+            return max(0.0, float(self.v_limit.get().replace(",", ".")))
+        except ValueError:
+            return 0.0
+
     def numbers(self):
         try:
             lo = max(0.2, float(self.v_min.get().replace(",", ".")))
@@ -372,7 +387,7 @@ class App:
             with open(UI_SETTINGS, "w", encoding="utf-8") as f:
                 json.dump({"collect": self.v_collect.get(), "dismantle": self.v_dismantle.get(),
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
-                           "pos": getattr(self, "pos", "")}, f)
+                           "pos": getattr(self, "pos", ""), "limit": self.limit_hours()}, f)
         except Exception:
             pass
 
@@ -422,8 +437,21 @@ class App:
             import helpdesk as H
         except Exception:
             H = None
+        hours = self.limit_hours() if loop else 0.0
+        t_end = (time.time() + hours * 3600) if hours > 0 else None
+
+        def time_is_up():
+            return t_end is not None and time.time() >= t_end
+
         try:
             while not self.stop_event.is_set():
+                if time_is_up():
+                    try:
+                        sys.modules["helpdesk"].log("=== time limit (%.2f h) reached -> stopped ===" % hours)
+                    except Exception:
+                        pass
+                    self.set_status("정한 사용 시간(%s시간)이 지나서 멈췄어요" % ("%g" % hours))
+                    break
                 try:
                     runner = reload_all()
                     from bot import find_game_window
@@ -456,9 +484,13 @@ class App:
                 lo, hi = self.numbers()
                 wait_min = random.uniform(lo, hi)
                 end = time.time() + wait_min * 60
-                while time.time() < end and not self.stop_event.is_set():
+                while time.time() < end and not self.stop_event.is_set() and not time_is_up():
                     left = int(end - time.time())
-                    self.set_status("다음 라운드까지 %d분 %02d초" % (left // 60, left % 60))
+                    msg = "다음 라운드까지 %d분 %02d초" % (left // 60, left % 60)
+                    if t_end is not None:
+                        rest = max(0, int(t_end - time.time()))
+                        msg += "   (남은 사용 시간 %d:%02d:%02d)" % (rest // 3600, rest % 3600 // 60, rest % 60)
+                    self.set_status(msg)
                     time.sleep(1)
         finally:
             self.root.after(0, self.finish)
