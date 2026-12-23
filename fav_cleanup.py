@@ -409,7 +409,7 @@ def evaluate_page(win, known, fh):
         has7 = False
         for X in xs:
             lv, lsc = tile_level(img, X, y)
-            if lv == "7" and lsc >= 0.85:
+            if lv is not None and lsc >= 0.6 and str(lv).isdigit() and int(lv) >= 7:
                 has7 = True
         cached = None if (REMOVE_PLUS7 and has7) else cache_lookup(sig)
         if cached is not None:
