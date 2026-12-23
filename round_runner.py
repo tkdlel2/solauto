@@ -409,7 +409,7 @@ def run_round(win, cfg):
                 # bag too full to open them: free slots first (dismantle everything NOT registrable), then open again
                 H.log("bag too full to open the unidentified items -> dismantling first to free slots")
                 close_left_panel(win)
-                r0 = dismantle_phase(win, cfg, include_collectable=False)
+                r0 = dismantle_phase(win, cfg, include_collectable=True)
                 H.log("pre-dismantle result: %s" % r0)
                 close_left_panel(win)
                 n = OB.run(win)
