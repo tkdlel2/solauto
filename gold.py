@@ -76,12 +76,24 @@ def _templates():
     return t
 
 
+def read_gold_range(img):
+    """(low, high) of the Nine. Unreadable digits count as 0 for low and 9 for high; the number of digits is known from the
+    glyph count (the thousands commas are dropped as short glyphs), so the size of the number is known even then.
+    Returns None when no digit could be cut out."""
+    return _read(img)
+
+
 def read_gold(img):
+    r = _read(img)
+    return r[0] if r and r[0] == r[1] else None
+
+
+def _read(img):
     tpl = _templates()
     gl = glyphs(img)
     if not gl or not tpl:
         return None
-    digits, bad = [], False
+    digits, bad, unknown = [], False, []
     for x, w, h, m in gl:
         a = _norm(m)
         sc = {}
@@ -97,15 +109,18 @@ def read_gold(img):
         ok = best[0] >= 0.7 or (best[0] >= 0.55 and best[0] - second >= 0.2)
         if not ok:
             bad = True
+            unknown.append(len(digits))
             try:
                 os.makedirs(SAMPLE_DIR, exist_ok=True)
                 cv2.imwrite(os.path.join(SAMPLE_DIR, "unk_%s_%d.png" % (time.strftime("%H%M%S"), int(m.sum()) % 997)), m)
             except Exception:
                 pass
         digits.append(best[1])
-    if bad or len(digits) < 4:
+    if len(digits) < 4:
         return None
-    return int("".join(map(str, digits)))
+    lo = [0 if i in unknown else d for i, d in enumerate(digits)]
+    hi = [9 if i in unknown else d for i, d in enumerate(digits)]
+    return int("".join(map(str, lo))), int("".join(map(str, hi)))
 
 
 def learn(win, value):

@@ -198,6 +198,18 @@ def nine_now(win):
         return None
 
 
+def nine_range(win):
+    """(low, high) bounds of the Nine; equal when every digit was read. None when nothing could be read."""
+    try:
+        import importlib
+        import gold as GD
+        GD = importlib.reload(GD)
+        return GD.read_gold_range(shot(win))
+    except Exception as e:
+        log("Nine check failed: %s" % e)
+        return None
+
+
 def farm_settings(cfg):
     """(grounds, low, target) from the GUI settings (cfg) with the module defaults as fallback."""
     gs = []
@@ -245,12 +257,12 @@ def farm_money(win, cfg):
             v = watch(win, 120, g)
             if v != "ok":
                 return v
-            n = nine_now(win)
-            if n is None:
+            rg = nine_range(win)
+            if rg is None:
                 log("Nine: not readable yet")
             else:
-                log("Nine: %s (money ground %d)" % (format(n, ","), g))
-                if n >= target:
+                log("Nine: %s%s (money ground %d)" % (format(rg[0], ","), "" if rg[0] == rg[1] else " .. %s" % format(rg[1], ","), g))
+                if rg[0] >= target:                      # even the lowest possible value is enough
                     return "ok"
             try:
                 w = WT.weight_now(win)
@@ -288,7 +300,8 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     if left0 == 0:
         log("ground %d: nothing open here -> skipped without hunting" % g)
         return "ok"
-    n0 = nine_now(win)
+    r0 = nine_range(win)
+    n0 = r0[1] if r0 else None                    # the highest possible value: farm only when even that is too low
     if n0 is not None and n0 < farm_settings(cfg)[1]:
         log("Nine %s is below %s -> farming on the money grounds first" % (format(n0, ","), format(farm_settings(cfg)[1], ",")))
         v = farm_money(win, cfg)
@@ -320,7 +333,8 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
             if w >= WEIGHT_LIMIT:
                 why = "weight %.0f%% >= %d%%" % (w, WEIGHT_LIMIT)
         if why is None:
-            nn = nine_now(win)
+            rn = nine_range(win)
+            nn = rn[1] if rn else None
             if nn is not None and nn < farm_settings(cfg)[1]:
                 log("Nine %s is below %s -> farming on the money grounds" % (format(nn, ","), format(farm_settings(cfg)[1], ",")))
                 v = farm_money(win, cfg)
