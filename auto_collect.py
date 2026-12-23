@@ -224,6 +224,14 @@ def farm_money(win, cfg):
     return "ok"
 
 
+def round_cfg(cfg, heavy):
+    """Collection-registrable items (e.g. a +5 item for a +6 slot) are KEPT after the round, so that a slot is seen through to
+    its end. Only when the bag stays heavy (a weight round right after a weight round) they are dismantled too."""
+    c = dict(cfg)
+    c["dismantle_leftovers"] = bool(heavy)
+    return c
+
+
 def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     """Go to ground g, hunt `minutes`, run a round every `round_minutes`. Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
     import round_runner as RR
@@ -245,6 +253,7 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     WT = importlib.reload(WT)
     end = time.time() + minutes * 60
     last_round = time.time()
+    last_was_weight = False
     while time.time() < end:
         verdict = watch(win, min(120, max(5, end - time.time())), g)
         if verdict != "ok":
@@ -266,7 +275,9 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         if why is None:
             continue
         log("ground %d: running a round (%s)" % (g, why))
-        rr = RR.run_round(win, cfg)
+        is_weight = why.startswith("weight")
+        rr = RR.run_round(win, round_cfg(cfg, is_weight and last_was_weight))
+        last_was_weight = is_weight
         if rr == "stop":
             return "stop"
         if rr == "poor":
@@ -284,7 +295,7 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
             return "ok"
     # the hunting time of this ground is over: register what dropped and dismantle the rest once before moving on
     log("ground %d: time is over -> one last round before moving on" % g)
-    rr = RR.run_round(win, cfg)
+    rr = RR.run_round(win, round_cfg(cfg, False))
     if rr == "stop":
         return "stop"
     return "ok"
