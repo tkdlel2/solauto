@@ -282,6 +282,11 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         if left == 0:
             log("ground %d: every planned slot here is registered -> moving on" % g)
             return "ok"
+    # the hunting time of this ground is over: register what dropped and dismantle the rest once before moving on
+    log("ground %d: time is over -> one last round before moving on" % g)
+    rr = RR.run_round(win, cfg)
+    if rr == "stop":
+        return "stop"
     return "ok"
 
 
