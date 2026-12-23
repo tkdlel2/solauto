@@ -291,6 +291,24 @@ def dismantle_phase(win, cfg, include_collectable=False):
 POOR = False   # set when scrolls could not be bought (not enough Nine)
 
 
+def leave_shop(win):
+    """Closes the purchase window / the shop with Esc, ONE press at a time, and stops as soon as the field screen
+    shows (one more Esc on the field opens the 'quit game' dialog)."""
+    import collect_plan as CP
+    for _ in range(3):
+        try:
+            if CP.on_field(CP.shot(win)):
+                return True
+        except Exception:
+            pass
+        pyautogui.press("esc")
+        time.sleep(1.0)
+    try:
+        return CP.on_field(CP.shot(win))
+    except Exception:
+        return False
+
+
 def buy_scrolls(win, cfg):
     """Shop (N) -> 나인 tab -> 장비 강화 주문서 (각인) -> +10 clicks -> Space. Positions are fractions of the window,
     measured on the real shop screens (1280x720)."""
@@ -340,14 +358,12 @@ def buy_scrolls(win, cfg):
                 global POOR
                 POOR = True
                 H.log("buy_scrolls: purchase did not happen (not enough Nine?) -> poor mode")
-                pyautogui.press("esc"); time.sleep(0.8)         # close the purchase window
-                pyautogui.press("esc"); time.sleep(0.8)         # leave the shop (do NOT press a third time: exit dialog)
+                leave_shop(win)
                 return "A"
         else:
             H.log("buy_scrolls: purchase confirmed (screen changed by %.1f)" % diff)
         D.real_click(win, *at(0.5, 0.5)); time.sleep(0.8)       # close any reward popup
-        pyautogui.press("esc"); time.sleep(0.8)
-        pyautogui.press("esc"); time.sleep(0.8)                 # leave shop
+        leave_shop(win)
         H.log("buy_scrolls: done")
         return "A"
     except Exception as e:
