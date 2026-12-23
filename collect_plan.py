@@ -197,6 +197,22 @@ def ground_of_tile(win, x, y, tag):
     return n, "ok"
 
 
+UNSTAR_IN_PLAN = True       # a row with a +7 item / a far ground / a tower is taken out of the favorites right here
+
+
+def unstar_row(win, y, s_row):
+    """Clicks the star of the row whose name picture is s_row (list position y). Returns True when the row is gone."""
+    from fav_cleanup import STAR_X
+    for attempt in range(3):
+        click_n(win, STAR_X, y, 1.0)
+        img = shot(win)
+        ys = [yy for yy in row_centers(img) if LIST_Y0 + 20 <= yy <= LIST_Y1 - 25 and same(sig(img, yy), s_row)]
+        if not ys:
+            return True
+        y = ys[0]
+    return False
+
+
 def build(win, max_rows=60):
     """Collection screen must be open. Goes through the tabs Unengraved / Engraved / Favorites (sub tab 'incomplete').
     Returns the plan dict."""
@@ -221,12 +237,14 @@ def build(win, max_rows=60):
             cs = row_centers(img)
             cv2.imwrite("plan_debug/page_%s_%02d.png" % (TABKEY[tab_name], tab_rows), img)
             new = 0
+            removed = False
             for y in cs:
                 if y < LIST_Y0 + 20 or y > LIST_Y1 - 25:
                     continue
                 s = sig(img, y)
                 if any(same(s, o) for o in seen):
                     continue
+                bad_row = False
                 seen.append(s)
                 new += 1
                 rows_done += 1
@@ -234,12 +252,18 @@ def build(win, max_rows=60):
                 sigfile = "plan_debug/sig_%s_%d.png" % (TABKEY[tab_name], tab_rows)
                 cv2.imwrite(sigfile, s)
                 for k, x in enumerate(tile_xs(img, y)):
+                    if bad_row and UNSTAR_IN_PLAN:
+                        break
                     lv, lsc = tile_level(img, x, y)
                     if lv is not None and lsc >= 0.6 and str(lv).isdigit() and int(lv) > MAX_PLUS:
                         log("%s row %d slot %d -> needs +%s (too high, skipped)" % (tab_name, tab_rows, k + 1, lv))
+                        if int(lv) >= 7:
+                            bad_row = True
                         continue
                     n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (TABKEY[tab_name], tab_rows, k))
                     log("%s row %d slot %d -> %s" % (tab_name, tab_rows, k + 1, (str(n) + " ok") if n else why))
+                    if n is None and ("far" in why or "other continent" in why):
+                        bad_row = True
                     if n is not None:
                         if n <= MAX_MAP:
                             slots.append({"tab": TABKEY[tab_name], "sig": sigfile, "x": int(x), "g": int(n), "done": False})
@@ -247,12 +271,25 @@ def build(win, max_rows=60):
                         else:
                             skipped[n] = skipped.get(n, 0) + 1
                     img = shot(win)                                  # the screen may have shifted a little
+                if bad_row and UNSTAR_IN_PLAN:
+                    # the row's earlier slots may already be in the plan: take them out again
+                    slots[:] = [q for q in slots if q["sig"] != sigfile]
+                    ok = unstar_row(win, y, s)
+                    log("%s row %d -> star %s (7+/far/tower rule)" % (tab_name, tab_rows, "removed" if ok else "NOT removed"))
+                    if ok:
+                        removed = True
+                        break
                 if tab_rows >= max_rows:
                     break
+            if removed:
+                continue                                          # the list moved up: look at this page again
             stale = stale + 1 if new == 0 else 0
             pyautogui.moveTo(win.left + int(500 * win.width / NORM_W), win.top + int(400 * win.height / NORM_H))
             pyautogui.scroll(-16 * WHEEL)
             time.sleep(0.8)
+    grounds = {}
+    for q in slots:
+        grounds[q["g"]] = grounds.get(q["g"], 0) + 1
     plan = {"grounds": {str(k): v for k, v in sorted(grounds.items())}, "too_far": {str(k): v for k, v in skipped.items()},
             "rows": rows_done, "built": time.strftime("%Y-%m-%d %H:%M:%S"), "slots": slots}
     json.dump(plan, open(PLAN_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
