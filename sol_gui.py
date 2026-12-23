@@ -599,7 +599,7 @@ class App:
         # ---- simple start tab (first tab)
         p0 = ttk.Frame(self.nb)
         self.nb.insert(0, p0, text="  ▶ 시작  ")
-        self.v_items = tk.IntVar(value=3)
+        self.v_items = tk.IntVar(value=1)
         ttk.Label(p0, text="즐겨찾기 수집 자동 채우기", font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=14, pady=(12, 2))
         ttk.Label(p0, text="게임 화면을 켜 두고, 아래 설정을 고른 뒤 시작 버튼을 한 번 누르세요. 멈춤은 키보드 Delete 키, 이어서 시작은 Insert 키.",
                   foreground="#444", wraplength=520, justify="left").pack(anchor="w", padx=14)
@@ -821,7 +821,7 @@ class App:
         lvn = int(self.v_lvn.get())
         cfg["max_enhance_level"] = lvn
         cfg["priority_enhance_level"] = max(lvn, int(self.v_lvp.get()))
-        cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 3
+        cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)
         cfg["dismantle"] = bool(dismantle)
         # collection + dismantle: leftovers may be dismantled after the collection pass.

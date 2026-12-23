@@ -97,7 +97,9 @@ def open_collection(win):
         return True
     s = win.width / REF_W
     found = False
-    for _try in range(3):
+    for _try in range(5):
+        if _try:
+            time.sleep(1.5)
         x, y, score = find_collection_icon(capture_window(win), win)
         if score < 0.70:
             click_at(win, int(win.width - MENU_BTN[0] * s), int(MENU_BTN[1] * s))

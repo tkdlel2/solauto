@@ -23,8 +23,8 @@ MAX_ACTIONS = 40          # stop after this many registrations + enhancements pe
 
 # Bulk enhance grid (6 x 3 slots). Auto register fills as many items as it finds; at high levels one success makes
 # the rest of that batch a waste of scrolls, so only the first ITEMS_PER_TRY items stay in the grid.
-ITEMS_PER_TRY = 3
-TRIM_FROM_LEVEL = 5
+ITEMS_PER_TRY = 1
+TRIM_FROM_LEVEL = 1
 _SLOT_X = [zx * 0.993 / 1266 for zx in (459, 528, 597, 667, 737, 806)]
 _SLOT_Y = [zy * 0.9948 / 679 for zy in (352, 421, 490)]
 
