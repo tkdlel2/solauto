@@ -246,7 +246,7 @@ def dismantle_phase(win, cfg, include_collectable=False):
     # only the 'collection-registrable' box is fixed automatically; grade boxes are never clicked by the program.
     # include_collectable=True (collection pass finished): the items left over only fit slots needing +6 or more
     # (or slots below the first page), so they are dismantled too -> the box must be CHECKED.
-    want_box = bool(include_collectable)
+    want_box = True      # the user wants collection-registrable items dismantled too (otherwise the bag fills up)
     settings["Collection-registrable"]["want"] = want_box
     for _ in range(2):
         if settings["Collection-registrable"]["checked"] == want_box:

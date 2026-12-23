@@ -221,7 +221,7 @@ class App:
         root.title("솔 인챈트 자동화")
         root.geometry("540x800")
         root.resizable(False, False)
-        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0, "auto": True, "lv_norm": 5, "lv_pri": 6}
+        s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0, "auto": True, "lv_norm": 5, "lv_pri2": 5, "unstar_high": False}
         try:
             with open(UI_SETTINGS, "r", encoding="utf-8") as f:
                 s.update(json.load(f))
@@ -237,7 +237,8 @@ class App:
         self.v_url = tk.StringVar(value=s.get("url", ""))
         self.v_auto = tk.BooleanVar(value=bool(s.get("auto", True)))
         self.v_lvn = tk.IntVar(value=self._clamp(s.get("lv_norm", 5), 3, 5, 5))
-        self.v_lvp = tk.IntVar(value=self._clamp(s.get("lv_pri", 6), 4, 7, 6))
+        self.v_lvp = tk.IntVar(value=self._clamp(s.get("lv_pri2", 5), 4, 7, 5))
+        self.v_unstar = tk.BooleanVar(value=bool(s.get("unstar_high", False)))
         self.test_busy = False
         self._deadline_override = None
         self.restart_n = 0
@@ -613,6 +614,8 @@ class App:
         ttk.Label(q2, text="중요 칸 최대 강화   ").pack(side="left")
         for n in (4, 5, 6, 7):
             ttk.Radiobutton(q2, text="%d강" % n, value=n, variable=self.v_lvp, command=self.on_levels).pack(side="left", padx=(0, 10))
+        ttk.Checkbutton(g0, text="한도보다 높은 강화가 필요한 줄은 즐겨찾기 별표 자동 해제 (끄면 별표는 두고 그 칸만 건너뜀)",
+                        variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(4, 0))
         q3 = ttk.Frame(g0); q3.pack(anchor="w", padx=10, pady=(2, 6))
         ttk.Label(q3, text="5강 이상 한 번에 시도할 개수").pack(side="left", padx=(0, 8))
         for n in (1, 2, 3, 4):
@@ -662,6 +665,8 @@ class App:
                 import collect_plan as _CP
                 os.environ['SOL_MAX_PLUS'] = str(max(int(self.v_lvn.get()), int(self.v_lvp.get())))
                 _CP.MAX_PLUS = int(os.environ['SOL_MAX_PLUS'])
+                os.environ['SOL_UNSTAR_HIGH'] = '1' if self.v_unstar.get() else '0'
+                _CP.UNSTAR_HIGH = bool(self.v_unstar.get())
             except Exception:
                 pass
             arg = (gs or ["39"], float(self.v_ac_min.get() or 15), float(self.v_ac_round.get() or 5))
@@ -671,6 +676,8 @@ class App:
             CP = _il.reload(CP)
             os.environ['SOL_MAX_PLUS'] = str(max(int(self.v_lvn.get()), int(self.v_lvp.get())))
             CP.MAX_PLUS = int(os.environ['SOL_MAX_PLUS'])
+            os.environ['SOL_UNSTAR_HIGH'] = '1' if self.v_unstar.get() else '0'
+            CP.UNSTAR_HIGH = bool(self.v_unstar.get())
             CP.main("build", 60)
         elif mode in ("boxes", "boxscan"):
             import open_boxes as OBX
@@ -811,7 +818,7 @@ class App:
                 json.dump({"collect": self.v_collect.get(), "dismantle": self.v_dismantle.get(),
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
-                           "lv_norm": int(self.v_lvn.get()), "lv_pri": int(self.v_lvp.get())}, f)
+                           "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get())}, f)
         except Exception:
             pass
 

@@ -203,6 +203,7 @@ def ground_of_tile(win, x, y, tag):
     return n, "ok"
 
 
+UNSTAR_HIGH = _os.environ.get('SOL_UNSTAR_HIGH', '0') == '1'   # rows needing more than MAX_PLUS: take the star off (True) or just skip those slots (False)
 UNSTAR_IN_PLAN = True       # a row with a +7 item / a far ground / a tower is taken out of the favorites right here
 
 
@@ -265,7 +266,7 @@ def build(win, max_rows=60):
                     lv, lsc = tile_level(img, x, y)
                     if lv is not None and lsc >= 0.6 and str(lv).isdigit() and int(lv) > MAX_PLUS:
                         log("%s row %d slot %d -> needs +%s (too high, skipped)" % (tab_name, tab_rows, k + 1, lv))
-                        if int(lv) >= 7:
+                        if UNSTAR_HIGH:
                             bad_row = True
                         continue
                     n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (TABKEY[tab_name], tab_rows, k))
@@ -279,6 +280,9 @@ def build(win, max_rows=60):
                         else:
                             skipped[n] = skipped.get(n, 0) + 1
                     img = shot(win)                                  # the screen may have shifted a little
+                if (not bad_row) and not any(q["sig"] == sigfile for q in slots):
+                    tab_rows -= 1                                      # nothing to hunt in this row (all skipped): it does not count
+                    rows_done -= 1
                 if bad_row and UNSTAR_IN_PLAN:
                     # the row's earlier slots may already be in the plan: take them out again
                     slots[:] = [q for q in slots if q["sig"] != sigfile]
