@@ -177,38 +177,48 @@ def ground_left(win, g):
         return None
 
 
-FARM_GROUND = 40                   # "Cursed Mountains": the money ground (Nine is farmed here when the scrolls cannot be bought)
+FARM_GROUNDS = [28, 29, 31, 32, 39]  # the money grounds (the user's list): Nine is farmed here when it runs short
+FARM_GROUND = FARM_GROUNDS[-1]
 FARM_TARGET = 1000000              # go back to the collection work when this much Nine is reached
-FARM_MAX_MIN = 60                  # safety: when Nine cannot be read, farm at most this long
+NINE_LOW = 100000                  # "short of Nine" = below this -> go and farm
+FARM_STAY_MIN = 20                 # minutes on one money ground before trying the next one
+FARM_MAX_MIN = 120                 # safety: when Nine cannot be read, farm at most this long
+
+
+def nine_now(win):
+    """Nine on the field screen (int) or None when it cannot be read."""
+    try:
+        import importlib
+        import gold as GD
+        GD = importlib.reload(GD)
+        return GD.read_gold(shot(win))
+    except Exception as e:
+        log("Nine check failed: %s" % e)
+        return None
 
 
 def farm_money(win, cfg):
-    """Hunt on FARM_GROUND until the Nine reach FARM_TARGET (or FARM_MAX_MIN minutes). Returns 'ok', 'low', 'dead' or 'fail'."""
-    import importlib
-    try:
-        import gold as GD
-        GD = importlib.reload(GD)
-    except Exception:
-        GD = None
-    if not GN.goto(win, FARM_GROUND):
-        log("could not go to the money ground %d" % FARM_GROUND)
-        return "fail"
+    """Hunt on the money grounds (28, 29, 31, 32, 39 in turn) until the Nine reach FARM_TARGET. Returns 'ok', 'low', 'dead' or 'fail'."""
     end = time.time() + FARM_MAX_MIN * 60
+    k = 0
     while time.time() < end:
-        v = watch(win, 120, FARM_GROUND)
-        if v != "ok":
-            return v
-        n = None
-        try:
-            n = GD.read_gold(shot(win)) if GD else None
-        except Exception as e:
-            log("Nine check failed: %s" % e)
-        if n is None:
-            log("Nine: not readable yet")
+        g = FARM_GROUNDS[k % len(FARM_GROUNDS)]
+        k += 1
+        if not GN.goto(win, g):
+            log("could not go to the money ground %d" % g)
             continue
-        log("Nine: %s" % format(n, ","))
-        if n >= FARM_TARGET:
-            return "ok"
+        until = min(end, time.time() + FARM_STAY_MIN * 60)
+        while time.time() < until:
+            v = watch(win, 120, g)
+            if v != "ok":
+                return v
+            n = nine_now(win)
+            if n is None:
+                log("Nine: not readable yet")
+                continue
+            log("Nine: %s (money ground %d)" % (format(n, ","), g))
+            if n >= FARM_TARGET:
+                return "ok"
     log("farming time is over (%d min) -> going back" % FARM_MAX_MIN)
     return "ok"
 
@@ -220,6 +230,12 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     if left0 == 0:
         log("ground %d: nothing open here -> skipped without hunting" % g)
         return "ok"
+    n0 = nine_now(win)
+    if n0 is not None and n0 < NINE_LOW:
+        log("Nine %s is below %s -> farming on the money grounds first" % (format(n0, ","), format(NINE_LOW, ",")))
+        v = farm_money(win, cfg)
+        if v != "ok":
+            return v
     if not GN.goto(win, g):
         log("could not go to ground %d" % g)
         return "fail"

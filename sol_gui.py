@@ -588,6 +588,10 @@ class App:
         ttk.Button(c5, text="계획만 만들기", command=lambda: self.run_test(self.tlog3, self._job_auto, "plan")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="상자 열기", command=lambda: self.run_test(self.tlog3, self._job_auto, "boxes")).pack(side="left", padx=(8, 0))
         ttk.Button(c5, text="무게 읽기", command=lambda: self.run_test(self.tlog3, self._job_auto, "wread")).pack(side="left", padx=(8, 0))
+        self.v_gold = tk.StringVar()
+        ttk.Entry(c5, textvariable=self.v_gold, width=11).pack(side="left", padx=(14, 0))
+        ttk.Button(c5, text="나인 숫자 배우기", command=lambda: self.run_test(self.tlog3, self._job_auto, "gold:" + self.v_gold.get())).pack(side="left", padx=(4, 0))
+        ttk.Button(c5, text="나인 읽기", command=lambda: self.run_test(self.tlog3, self._job_auto, "goldread")).pack(side="left", padx=(4, 0))
         ttk.Button(c5, text="무게 글자 저장", command=lambda: self.run_test(self.tlog3, self._job_auto, "wsample")).pack(side="left", padx=(8, 0))
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
@@ -676,6 +680,10 @@ class App:
             import weight as WT
             WT = _il.reload(WT)
             WT.main("sample" if mode == "wsample" else "read")
+        elif mode in ("goldread", "goldsample") or str(mode).startswith("gold:"):
+            import gold as GD
+            GD = _il.reload(GD)
+            GD.main("sample" if mode == "goldsample" else ("learn:" + mode[5:] if mode.startswith("gold:") else "read"))
         elif mode == "rows":
             import collect_plan as CP
             CP = _il.reload(CP)

@@ -81,6 +81,25 @@ def read_gold(img):
     return int("".join(map(str, digits)))
 
 
+def learn(win, value):
+    """The Nine on the field screen are `value` right now: cuts the digit pictures and keeps them as templates."""
+    txt = "".join(c for c in str(value) if c.isdigit())
+    img = shot(win)
+    gl = glyphs(img)
+    print("glyphs found: %d, digits typed: %d (%s)" % (len(gl), len(txt), txt))
+    if len(gl) != len(txt):
+        sample(win)
+        print("count differs -> nothing learned (picture saved in %s)" % SAMPLE_DIR)
+        return False
+    os.makedirs(DIGIT_DIR, exist_ok=True)
+    tag = time.strftime("%H%M%S")
+    for k, ((x, w, h, m), d) in enumerate(zip(gl, txt)):
+        cv2.imwrite(os.path.join(DIGIT_DIR, "d%s_%s%d.png" % (d, tag, k)), m)
+    have = sorted(set(f[1] for f in os.listdir(DIGIT_DIR) if f.startswith("d") and f.endswith(".png")))
+    print("learned. digits known now: %s" % " ".join(have))
+    return True
+
+
 def sample(win):
     os.makedirs(SAMPLE_DIR, exist_ok=True)
     img = shot(win)
@@ -98,5 +117,7 @@ def main(mode="read"):
         return
     if mode == "sample":
         sample(win)
+    elif str(mode).startswith("learn:"):
+        learn(win, mode.split(":", 1)[1])
     else:
         print("Nine:", read_gold(shot(win)))
