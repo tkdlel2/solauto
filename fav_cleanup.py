@@ -214,6 +214,12 @@ def popup_classes(img):
         c, t = read_map_class(img, y)
         if c == "empty":
             break
+        try:
+            n = read_map_number(img, y)           # two-digit number: 14 (Despair Dungeon) / 23 (Hero's Refuge) are never used
+        except Exception:
+            n = None
+        if n in DUNGEON_BAD:
+            c, t = "far", "dungeon %d" % n
         out.append((c, t))
     return out
 
