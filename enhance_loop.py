@@ -167,7 +167,7 @@ def row_has_keyword(img, win, y):
             if tt.shape[0] >= strip.shape[0] or tt.shape[1] >= strip.shape[1]:
                 continue
             best = max(best, float(cv2.matchTemplate(strip, tt, cv2.TM_CCOEFF_NORMED).max()))
-        if best > 0.85:
+        if best > (0.95 if stem == 'ex_pvp' else 0.85):          # 'PVE' looks like 'PVP' (0.857): PVP needs a near-perfect match
             found.add(stem)
     if "ex_pvp" in found:
         return "ex_pvp"                          # PVP: never enhanced or registered (caller checks for this)
