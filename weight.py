@@ -56,7 +56,13 @@ def glyphs(img):
             sub = m[:, s:x]
             ys = np.where(sub.sum(axis=1) > 0)[0]
             if len(ys):
-                out.append((s, x - s, int(ys[-1] - ys[0] + 1), (sub[ys[0]:ys[-1] + 1] * 255).astype(np.uint8)))
+                crop = (sub[ys[0]:ys[-1] + 1] * 255).astype(np.uint8)
+                # a lone background pixel above / below the digit (orange text on a bright ground) made it 10 rows high
+                while crop.shape[0] > 3 and (crop[-1] > 0).sum() <= 1:
+                    crop = crop[:-1]
+                while crop.shape[0] > 3 and (crop[0] > 0).sum() <= 1:
+                    crop = crop[1:]
+                out.append((s, x - s, int(crop.shape[0]), crop))
         else:
             x += 1
     return out
