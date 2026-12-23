@@ -10,7 +10,7 @@ from fav_cleanup import shot
 #   read_gold(img) returns an int, or None when the number cannot be read (unknown digit pictures are saved).
 
 REGION = (640, 42, 740, 68)           # x0, y0, x1, y1 on the 1267x722 picture (tuned after the first samples)
-DIGIT_DIR = "gold_digits"
+DIGIT_DIR = "gold_digits2"
 SAMPLE_DIR = "gold_samples"
 GW, GH = 8, 12
 
@@ -21,9 +21,7 @@ def _mask(img):
     return (g > 170).astype(np.uint8) * 255
 
 
-def glyphs(img):
-    """Cut-out digit glyphs (x, w, h, mask) from left to right; commas (short glyphs) are dropped."""
-    m = _mask(img)
+def _segment(m):
     cols = m.sum(axis=0) > 0
     out, x = [], 0
     W = m.shape[1]
@@ -38,8 +36,27 @@ def glyphs(img):
         rows = np.where(piece.sum(axis=1) > 0)[0]
         if len(rows) == 0:
             continue
-        piece = piece[rows.min():rows.max() + 1]
-        out.append((s, piece.shape[1], piece.shape[0], piece))
+        out.append((s, x - s, int(rows.min()), int(rows.max()) + 1))
+    return out
+
+
+def glyphs(img):
+    """Cut-out digit glyphs (x, w, h, mask) from left to right. The coin icon at the left is dropped and the text is cut to the
+    digit band (a comma tail touching a digit must not make it taller); commas and other short glyphs are dropped."""
+    m = _mask(img)
+    m[:, :18] = 0                      # the coin icon (its bright part can be any height): digits start right of x = 18
+    first = _segment(m)
+    digits = [p for p in first if 8 <= p[3] - p[2] <= 11]
+    if not digits:
+        return []
+    top = min(p[2] for p in digits)
+    bot = top + 9
+    m2 = np.zeros_like(m)
+    m2[top:bot, :] = m[top:bot, :]
+    out = []
+    for (s, w, r0, r1) in _segment(m2):
+        piece = m2[r0:r1, s:s + w]
+        out.append((s, w, piece.shape[0], piece))
     return [g for g in out if g[2] >= 7]
 
 
@@ -83,7 +100,7 @@ def read_gold(img):
 
 def learn(win, value):
     """The Nine on the field screen are `value` right now: cuts the digit pictures and keeps them as templates."""
-    txt = "".join(c for c in str(value) if c.isdigit())
+    txt = "".join(c for c in str(value) if c.isdigit() or c == "?")      # "?" = digit that may have changed meanwhile: not learned
     img = shot(win)
     gl = glyphs(img)
     print("glyphs found: %d, digits typed: %d (%s)" % (len(gl), len(txt), txt))
@@ -94,6 +111,8 @@ def learn(win, value):
     os.makedirs(DIGIT_DIR, exist_ok=True)
     tag = time.strftime("%H%M%S")
     for k, ((x, w, h, m), d) in enumerate(zip(gl, txt)):
+        if d == "?":
+            continue
         cv2.imwrite(os.path.join(DIGIT_DIR, "d%s_%s%d.png" % (d, tag, k)), m)
     have = sorted(set(f[1] for f in os.listdir(DIGIT_DIR) if f.startswith("d") and f.endswith(".png")))
     print("learned. digits known now: %s" % " ".join(have))
