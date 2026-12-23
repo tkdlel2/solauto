@@ -368,10 +368,68 @@ def more_rows(win, first_img, tag):
     return extra
 
 
+# ---------- dungeons that cost diamonds (14. Despair Dungeon / 23. Hero's Refuge): never usable with Nine ----------
+DUNGEON_BAD = {14, 23}
+DUNGEON_TAB = (882, 222)           # the "Dungeon" tab inside the item source pop-up (picture 1267x722)
+
+
+def read_map_number(img, row_y):
+    """The number before the period at the start of the map text of one pop-up row (two digits 1x..5x are read), or None."""
+    x0, x1 = POPUP_NUM_X
+    gl = segment(img, x0, row_y - 20, x1, row_y + 20)
+    if not gl:
+        return None
+    digits, period = [], None
+    for g in gl:
+        if _is_digit_shape(g) and not (digits and g[0] - digits[-1][1] > 4):
+            digits.append(g)
+            continue
+        if digits and _is_period(g) and abs(g[3] - digits[-1][3]) <= 1 and 0 <= g[0] - digits[-1][1] <= 5:
+            period = g
+        break
+    if period is None or not digits or len(digits) > 2:
+        return None
+    vals = []
+    for g in digits:
+        label, score, second = classify_digit(img, g)
+        if label is None or score < 0.75:
+            return None
+        vals.append(int(label))
+    return vals[0] * 10 + vals[1] if len(vals) == 2 else vals[0]
+
+
+def dungeon_check(win, tag="item"):
+    """The item source pop-up is open (any tab). Looks at its Dungeon tab. Returns the bad dungeon number found
+    (14 or 23) or None. Closes the pop-up."""
+    click_n(win, DUNGEON_TAB[0], DUNGEON_TAB[1], pause=1.0)
+    img = shot(win)
+    nums = []
+    for y in POPUP_ROW_YS:
+        if segment(img, POPUP_NUM_X[0], y - 20, POPUP_NUM_X[1], y + 20) == []:
+            break
+        nums.append(read_map_number(img, y))
+    try:
+        os.makedirs("fav_check", exist_ok=True)
+        cv2.imwrite("fav_check/dungeon_%s.png" % tag, img)
+    except Exception:
+        pass
+    close_popup(win)
+    print("   dungeon tab numbers: %s" % nums)
+    for n in nums:
+        if n in DUNGEON_BAD:
+            return n
+    return None
+
+
 def check_item(win, X, Y, fh, tag="item"):
     click_n(win, X, Y, pause=0.8)
     img = shot(win)
     if not has_monster_link(img):
+        click_n(win, LINK_CLICK[0], LINK_CLICK[1], pause=1.2)     # the first link (craft / dungeon / ...) opens the pop-up
+        if popup_is_open(shot(win)):
+            bad = dungeon_check(win, tag)
+            if bad is not None:
+                return "far", "dungeon %d" % bad
         return "none", "no monster source"
     click_n(win, LINK_CLICK[0], LINK_CLICK[1], pause=1.2)
     img = shot(win)

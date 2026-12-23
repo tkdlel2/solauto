@@ -142,6 +142,12 @@ def ground_of_tile(win, x, y, tag):
     click_n(win, x, y, 0.8)
     img = shot(win)
     if not has_monster_link(img):
+        click_n(win, LINK_CLICK[0], LINK_CLICK[1], 1.2)           # the first link (craft / dungeon / ...) opens the pop-up
+        if popup_is_open(shot(win)):
+            from fav_cleanup import dungeon_check
+            bad = dungeon_check(win, tag)
+            if bad is not None:
+                return None, "far / dungeon (%d)" % bad
         return None, "no monster source"
     click_n(win, LINK_CLICK[0], LINK_CLICK[1], 1.2)
     img = shot(win)

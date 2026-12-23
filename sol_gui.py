@@ -579,7 +579,7 @@ class App:
         ttk.Entry(c4, textvariable=self.v_ac_round, width=4).pack(side="left", padx=(4, 0))
         c0 = ttk.Frame(p3)
         c0.pack(fill="x", **pad)
-        ttk.Label(c0, text="순서: 1) 메인 탭에서 일반/중요 칸 강화 단계 고르기  2) 아래 큰 버튼 한 번 누르기  (멈춤: Delete 키)",
+        ttk.Label(c0, text="순서: 1) 메인 탭에서 일반/중요 칸 강화 단계 고르기  2) 아래 큰 버튼 한 번 누르기  (멈춤: Delete 키 / 이어서 시작: Insert 키)",
                   foreground="#044").pack(anchor="w")
         ttk.Button(c0, text="▶ 자동 사냥 순환 시작 (즐겨찾기 수집 채우기)", command=lambda: self.run_test(self.tlog3, self._job_auto, "run")).pack(fill="x", pady=4, ipady=8)
         c5 = ttk.Frame(p3)
@@ -597,7 +597,7 @@ class App:
         self.nb.insert(0, p0, text="  ▶ 시작  ")
         self.v_items = tk.IntVar(value=3)
         ttk.Label(p0, text="즐겨찾기 수집 자동 채우기", font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=14, pady=(12, 2))
-        ttk.Label(p0, text="게임 화면을 켜 두고, 아래 설정을 고른 뒤 시작 버튼을 한 번 누르세요. 멈춤은 키보드 Delete 키.",
+        ttk.Label(p0, text="게임 화면을 켜 두고, 아래 설정을 고른 뒤 시작 버튼을 한 번 누르세요. 멈춤은 키보드 Delete 키, 이어서 시작은 Insert 키.",
                   foreground="#444", wraplength=520, justify="left").pack(anchor="w", padx=14)
         g0 = ttk.LabelFrame(p0, text="설정")
         g0.pack(fill="x", padx=14, pady=8)
@@ -945,6 +945,7 @@ class App:
         except Exception:
             return                                            # not Windows: no hotkey
         was_down = False
+        was_ins = False
         while True:
             try:
                 down = bool(get_state(0x2E) & 0x8000)         # VK_DELETE
@@ -953,6 +954,11 @@ class App:
                     self.stop_event.set()
                     self.set_status("Delete 키 눌림 - 멈추는 중...")
                 was_down = down
+                ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
+                if ins and not was_ins and not self.running and not self.test_busy:
+                    self.set_status("Insert 키 눌림 - 이어서 시작")
+                    self.root.after(0, lambda: self.run_test(self.tlog0, self._job_auto, "run"))
+                was_ins = ins
             except Exception:
                 pass
             time.sleep(0.03)
