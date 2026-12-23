@@ -100,9 +100,17 @@ def close_collection(win):
     return not NT.collection_is_open(win)
 
 
-def read_settings(img):
-    """Reads the checkboxes of the Auto-register settings window. None = window not found."""
+_LAST_ROW = [None]
+
+
+def read_settings(img, use_last_row=False):
+    """Reads the checkboxes of the Auto-register settings window. None = window not found.
+    use_last_row: right after a click on a box the text row may look different (dimmed) -> use the position found before."""
     row = D.find(img, "ROW", D.DIALOG, 0.70)
+    if row is not None:
+        _LAST_ROW[0] = row
+    elif use_last_row and _LAST_ROW[0] is not None:
+        row = _LAST_ROW[0]
     if row is None:
         return None
     s = row["scale"]
@@ -246,10 +254,18 @@ def dismantle_phase(win, cfg, include_collectable=False):
         H.log("dismantle: %s 'collection-registrable items'" % ("checking" if want_box else "unchecking"))
         v = settings["Collection-registrable"]
         D.real_click(win, win.left + v["x"], win.top + v["y"])
-        time.sleep(0.8)
-        img = capture_window(win)
-        settings = read_settings(img)
+        settings = None
+        for _read in range(4):                                   # the window needs a moment after the click
+            time.sleep(1.0)
+            img = capture_window(win)
+            settings = read_settings(img, use_last_row=True)
+            if settings is not None:
+                break
         if settings is None:
+            H.log("dismantle: settings window not readable after the click -> leaving the dismantle mode WITHOUT dismantling")
+            cv2.imwrite(H.p("debug_settings.png"), img)
+            leave_multi_mode(win)
+            close_bag_if_open(win)
             return "fail"
         settings["Collection-registrable"]["want"] = want_box
     if wrong_boxes(settings):
@@ -266,6 +282,8 @@ def dismantle_phase(win, cfg, include_collectable=False):
     dis = D.find(img, "DIS", D.BOTTOM)
     if dis is None:
         H.log("dismantle: Dismantle button not found")
+        leave_multi_mode(win)
+        close_bag_if_open(win)
         return "fail"
     before = img
     H.status("dismantle: pressing Dismantle")
