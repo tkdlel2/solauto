@@ -84,8 +84,18 @@ def read_gold(img):
     digits, bad = [], False
     for x, w, h, m in gl:
         a = _norm(m)
-        best = max([(float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1]), d) for d, ts in tpl.items() for t in ts] or [(0.0, -1)])
-        if best[0] < 0.7:
+        sc = {}
+        for d, ts in tpl.items():
+            for t in ts:
+                c = float(np.corrcoef(a.ravel(), _norm(t).ravel())[0, 1])
+                if c == c and c > sc.get(d, -1.0):
+                    sc[d] = c
+        ranked = sorted(((v, d) for d, v in sc.items()), reverse=True) or [(0.0, -1)]
+        best = ranked[0]
+        second = ranked[1][0] if len(ranked) > 1 else -1.0
+        # sub-pixel jitter changes the pictures a little: accept a clear winner even when it is not a perfect copy
+        ok = best[0] >= 0.7 or (best[0] >= 0.55 and best[0] - second >= 0.2)
+        if not ok:
             bad = True
             try:
                 os.makedirs(SAMPLE_DIR, exist_ok=True)
