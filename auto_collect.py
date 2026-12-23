@@ -163,7 +163,15 @@ def ground_left(win, g):
         log("open slots per ground: %s" % dict(sorted(rem.items())))
         global LAST_REM
         LAST_REM = dict(rem)
-        return rem.get(g, 0)
+        # one favorite row at a time: only the slots of the first (top) row that still has an open slot count
+        front = None
+        for sl in plan["slots"]:
+            if not sl.get("done"):
+                front = sl["sig"]
+                break
+        n_front = sum(1 for sl in plan["slots"] if not sl.get("done") and sl["sig"] == front and int(sl["g"]) == int(g))
+        log("front row open slots on ground %d: %d" % (g, n_front))
+        return n_front
     except Exception as e:
         log("progress check failed: %s" % e)
         return None
@@ -310,7 +318,10 @@ def run(cfg, grounds, minutes, round_minutes):
                     if not CP.on_field(shot(win)):
                         CP.close_collection(win)
             if plan.get("slots"):
-                gl = sorted({int(sl["g"]) for sl in plan["slots"] if not sl.get("done")})
+                gl = []                  # top favorite row first, left to right: finish one row before the next row
+                for sl in plan["slots"]:
+                    if not sl.get("done") and int(sl["g"]) not in gl:
+                        gl.append(int(sl["g"]))
             else:
                 gl = sorted(int(k) for k in plan["grounds"])
             if not gl:
