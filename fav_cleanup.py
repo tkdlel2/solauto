@@ -20,7 +20,7 @@ from nav_test import click_at
 
 DRY_RUN = True
 import os as _os2
-REMOVE_PLUS7 = _os2.environ.get('SOL_UNSTAR_HIGH', '0') == '1'      # a collection that has an item at +7 is too expensive to enhance -> remove its star
+REMOVE_PLUS7 = True      # a collection that has an item at +7 is too expensive to enhance -> remove its star
 MAX_OK_MAP = 39          # hunting grounds 1..39 are fine
 ENTRY_RULE = "any_far"   # "any_far": remove the star if any item of the collection is only found on maps above MAX_OK_MAP
                          # "all_far": remove the star only if every item is

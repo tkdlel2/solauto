@@ -219,7 +219,7 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("솔 인챈트 자동화")
-        root.geometry("540x800")
+        root.geometry("780x980")
         root.resizable(False, False)
         s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0, "auto": True, "lv_norm": 5, "lv_pri2": 5, "unstar_high": False}
         try:
@@ -236,8 +236,8 @@ class App:
         self.v_src = tk.StringVar(value=s.get("src", ""))
         self.v_url = tk.StringVar(value=s.get("url", ""))
         self.v_auto = tk.BooleanVar(value=bool(s.get("auto", True)))
-        self.v_lvn = tk.IntVar(value=self._clamp(s.get("lv_norm", 5), 3, 5, 5))
-        self.v_lvp = tk.IntVar(value=self._clamp(s.get("lv_pri2", 5), 4, 7, 5))
+        self.v_lvn = tk.IntVar(value=5)      # fixed: everything is enhanced up to +5 at most
+        self.v_lvp = tk.IntVar(value=5)
         self.v_unstar = tk.BooleanVar(value=bool(s.get("unstar_high", False)))
         self.test_busy = False
         self._deadline_override = None
@@ -603,28 +603,30 @@ class App:
         self.v_items = tk.IntVar(value=1)
         ttk.Label(p0, text="즐겨찾기 수집 자동 채우기", font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=14, pady=(12, 2))
         ttk.Label(p0, text="게임 화면을 켜 두고, 아래 설정을 고른 뒤 시작 버튼을 한 번 누르세요. 멈춤은 키보드 Delete 키, 이어서 시작은 Insert 키.",
-                  foreground="#444", wraplength=520, justify="left").pack(anchor="w", padx=14)
+                  font=("Malgun Gothic", 10), foreground="#444", wraplength=730, justify="left").pack(anchor="w", padx=14)
         g0 = ttk.LabelFrame(p0, text="설정")
         g0.pack(fill="x", padx=14, pady=8)
-        q1 = ttk.Frame(g0); q1.pack(anchor="w", padx=10, pady=(6, 0))
-        ttk.Label(q1, text="일반 칸 최대 강화   ").pack(side="left")
-        for n in (3, 4, 5):
-            ttk.Radiobutton(q1, text="%d강" % n, value=n, variable=self.v_lvn, command=self.on_levels).pack(side="left", padx=(0, 10))
-        q2 = ttk.Frame(g0); q2.pack(anchor="w", padx=10, pady=(2, 0))
-        ttk.Label(q2, text="중요 칸 최대 강화   ").pack(side="left")
-        for n in (4, 5, 6, 7):
-            ttk.Radiobutton(q2, text="%d강" % n, value=n, variable=self.v_lvp, command=self.on_levels).pack(side="left", padx=(0, 10))
-        ttk.Checkbutton(g0, text="한도보다 높은 강화가 필요한 줄은 즐겨찾기 별표 자동 해제 (끄면 별표는 두고 그 칸만 건너뜀)",
-                        variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(4, 0))
-        q3 = ttk.Frame(g0); q3.pack(anchor="w", padx=10, pady=(2, 6))
-        ttk.Label(q3, text="5강 이상 한 번에 시도할 개수").pack(side="left", padx=(0, 8))
+        BIG = ("Malgun Gothic", 11)
+        ttk.Label(g0, text="강화는 모든 칸을 +5강까지만 합니다. (6강 이상은 주문서가 너무 많이 들어서 하지 않아요)",
+                  font=("Malgun Gothic", 11, "bold"), wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(8, 2))
+        ttk.Label(g0, text="• 일반 칸 = 보통 옵션 줄 (근거리/마법 대미지 +1 같은 것)\n"
+                           "• 중요 칸 = 대미지 리덕션, 방어력, 회복량, 원거리/무기 대미지(PVE 포함), DEX, 회피 줄\n"
+                           "• PVP 줄은 강화하지 않습니다.",
+                  font=BIG, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(0, 6))
+        ttk.Label(g0, text="별표 자동 해제 규칙 (즐겨찾기)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
+        ttk.Label(g0, text="• 항상 해제: 7강 이상이 필요한 줄 / 신의 탑 / 하늘섬 / 절망의 던전 / 영웅의 안식처 / 먼 사냥터(39번 초과, 다른 대륙)",
+                  font=BIG, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(0, 2))
+        ttk.Checkbutton(g0, text="  6강이 필요한 줄도 별표 해제  (끄면 별표는 두고, 그 칸만 건너뛰어요)",
+                        variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(2, 8))
+        q3 = ttk.Frame(g0); q3.pack(anchor="w", padx=10, pady=(2, 8))
+        ttk.Label(q3, text="5강 한 번에 시도할 개수  ", font=BIG).pack(side="left", padx=(0, 8))
         for n in (1, 2, 3, 4):
             ttk.Radiobutton(q3, text="%d개" % n, value=n, variable=self.v_items).pack(side="left", padx=(0, 10))
-        ttk.Button(p0, text="① 사냥 계획 만들기 (처음 한 번, 즐겨찾기가 바뀌었을 때, 약 15분)",
-                   command=lambda: self.run_test(self.tlog0, self._job_auto, "plan")).pack(fill="x", padx=14, pady=(4, 2), ipady=4)
-        ttk.Button(p0, text="▶ ② 시작 (즐겨찾기 수집 채우기)",
-                   command=lambda: self.run_test(self.tlog0, self._job_auto, "run")).pack(fill="x", padx=14, pady=4, ipady=12)
-        self.tlog0 = tk.Text(p0, height=14, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        ttk.Button(p0, text="① 사냥 계획 만들기  (처음 한 번 / 즐겨찾기가 바뀌었을 때, 약 15분)",
+                   command=lambda: self.run_test(self.tlog0, self._job_auto, "plan")).pack(fill="x", padx=14, pady=(6, 4), ipady=14)
+        ttk.Button(p0, text="▶ ② 시작  (즐겨찾기 수집 채우기)",
+                   command=lambda: self.run_test(self.tlog0, self._job_auto, "run")).pack(fill="x", padx=14, pady=6, ipady=26)
+        self.tlog0 = tk.Text(p0, height=14, state="disabled", font=("Consolas", 10), bg="#111", fg="#ddd")
         self.tlog0.pack(fill="both", expand=True, padx=14, pady=8)
         self.nb.select(p0)
 

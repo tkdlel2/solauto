@@ -266,7 +266,7 @@ def build(win, max_rows=60):
                     lv, lsc = tile_level(img, x, y)
                     if lv is not None and lsc >= 0.6 and str(lv).isdigit() and int(lv) > MAX_PLUS:
                         log("%s row %d slot %d -> needs +%s (too high, skipped)" % (tab_name, tab_rows, k + 1, lv))
-                        if UNSTAR_HIGH:
+                        if int(lv) >= 7 or UNSTAR_HIGH:           # +7 or more: always; +6: only when the user chose it
                             bad_row = True
                         continue
                     n, why = ground_of_tile(win, x, y, "%s_r%d_t%d" % (TABKEY[tab_name], tab_rows, k))
