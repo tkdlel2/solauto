@@ -341,15 +341,22 @@ def run(cfg, grounds, minutes, round_minutes):
             if plan and plan.get("grounds") and plan.get("slots") and age is not None and age < 3 * 3600:
                 log("using the saved plan (built %d min ago)" % (age / 60))
             else:
-                CP.open_collection(win)
-                try:
-                    plan = CP.build(win, FRONT_ROWS)
-                except CP.NotInCollection as e:
-                    log("STOPPED: %s" % e)
+                plan = None
+                for attempt in range(4):               # opening the collection can fail once (a pop-up, a slow screen): try again
+                    try:
+                        CP.open_collection(win)
+                        plan = CP.build(win, FRONT_ROWS)
+                        break
+                    except CP.NotInCollection as e:
+                        log("collection not open (attempt %d of 4): %s" % (attempt + 1, e))
+                        close_windows(win)
+                        time.sleep(3)
+                    finally:
+                        if not CP.on_field(shot(win)):
+                            CP.close_collection(win)
+                if plan is None:
+                    log("STOPPED: the collection screen could not be opened after 4 tries")
                     return
-                finally:
-                    if not CP.on_field(shot(win)):
-                        CP.close_collection(win)
             if plan.get("slots"):
                 gl = []                  # top favorite row first, left to right: finish one row before the next row
                 for sl in plan["slots"]:
