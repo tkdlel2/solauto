@@ -260,6 +260,8 @@ def build(win, max_rows=60):
                 for k, x in enumerate(tile_xs(img, y)):
                     if bad_row and UNSTAR_IN_PLAN:
                         break
+                    if slot_registered(img, x, y):
+                        continue                                      # this slot is done already: nothing to look up
                     lv, lsc = tile_level(img, x, y)
                     if lv is not None and lsc >= 0.6 and str(lv).isdigit() and int(lv) > MAX_PLUS:
                         log("%s row %d slot %d -> needs +%s (too high, skipped)" % (tab_name, tab_rows, k + 1, lv))
@@ -284,6 +286,8 @@ def build(win, max_rows=60):
                     log("%s row %d -> star %s (7+/far/tower rule)" % (tab_name, tab_rows, "removed" if ok else "NOT removed"))
                     if ok:
                         removed = True
+                        tab_rows -= 1                              # a removed row does not count as a planned row
+                        rows_done -= 1
                         break
                 if tab_rows >= max_rows:
                     break

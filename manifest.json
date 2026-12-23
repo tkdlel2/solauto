@@ -1,8 +1,8 @@
 {
  "files": {
-  "auto_collect.py": "62afb7319648f843027349ce36b422d4c7e6c6f930b425bdb10c6f43a546903f",
+  "auto_collect.py": "9678f2d48100a57e96d40871859bb4fb39f18ddb3a093ea2d03b5b0bda75dbd2",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
-  "collect_plan.py": "df59be1681a593b8477bf3e14dc0c885106b887a95d34f6871ba5268e7e1737c",
+  "collect_plan.py": "f80eff44eafa707db67d42292a9598fc4fb25e20441c6918da0c9eefee011d5f",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
   "enhance_loop.py": "c075bd99f16d081947cd1dfe126bc75baef04b810808f27d56cd1f71b9e15b75",
   "enhance_once.py": "f2fb3bb84998addfc8b8783fa8378c9724f32af5c8dd5bbe3eb7eefd24bde909",

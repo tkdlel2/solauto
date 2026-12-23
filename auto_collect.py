@@ -177,6 +177,7 @@ def ground_left(win, g):
         return None
 
 
+FRONT_ROWS = 1                     # the plan only looks at the top favorite rows (rows that break the rules are unstarred on the way)
 FARM_GROUNDS = [28, 29, 31, 32, 39]  # the money grounds (the user's list): Nine is farmed here when it runs short
 FARM_GROUND = FARM_GROUNDS[-1]
 FARM_TARGET = 1000000              # go back to the collection work when this much Nine is reached
@@ -315,7 +316,7 @@ def run(cfg, grounds, minutes, round_minutes):
     passes = 0
     while True:
         if use_plan:
-            plan = CP.load_plan() if passes == 0 else None
+            plan = None                      # always look at the top row fresh (cheap)
             age = None
             try:
                 age = time.time() - time.mktime(time.strptime(plan["built"], "%Y-%m-%d %H:%M:%S"))
@@ -326,7 +327,7 @@ def run(cfg, grounds, minutes, round_minutes):
             else:
                 CP.open_collection(win)
                 try:
-                    plan = CP.build(win)
+                    plan = CP.build(win, FRONT_ROWS)
                 except CP.NotInCollection as e:
                     log("STOPPED: %s" % e)
                     return
