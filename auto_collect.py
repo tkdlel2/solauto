@@ -224,11 +224,17 @@ def farm_money(win, cfg):
     return "ok"
 
 
+KEEP_STREAK = [2]          # rounds in a row that kept collection-registrable items; 2 at the start = the first round cleans the bag
+KEEP_ROUNDS_MAX = 2        # keep them for at most this many rounds in a row (the bag has only 100 slots)
+
+
 def round_cfg(cfg, heavy):
     """Collection-registrable items (e.g. a +5 item for a +6 slot) are KEPT after the round, so that a slot is seen through to
     its end. Only when the bag stays heavy (a weight round right after a weight round) they are dismantled too."""
     c = dict(cfg)
-    c["dismantle_leftovers"] = bool(heavy)
+    heavy = bool(heavy) or KEEP_STREAK[0] >= KEEP_ROUNDS_MAX
+    KEEP_STREAK[0] = 0 if heavy else KEEP_STREAK[0] + 1
+    c["dismantle_leftovers"] = heavy
     return c
 
 
