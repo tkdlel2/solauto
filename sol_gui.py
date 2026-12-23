@@ -219,7 +219,7 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("솔 인챈트 자동화")
-        root.geometry("780x980")
+        root.geometry("780x1130")
         root.resizable(False, False)
         s = {"collect": True, "dismantle": True, "leftover": False, "min": 3.0, "max": 3.0, "src": "", "url": "", "pos": "", "limit": 0, "auto": True, "lv_norm": 5, "lv_pri2": 5, "unstar_high": False}
         try:
@@ -239,6 +239,10 @@ class App:
         self.v_lvn = tk.IntVar(value=5)      # fixed: everything is enhanced up to +5 at most
         self.v_lvp = tk.IntVar(value=5)
         self.v_unstar = tk.BooleanVar(value=bool(s.get("unstar_high", False)))
+        self.v_farm_text = tk.StringVar(value=str(s.get("farm_grounds", "28, 29, 31, 32, 39")))
+        self.v_low_man = tk.StringVar(value=str(s.get("nine_low_man", 10)))
+        self.v_tgt_man = tk.StringVar(value=str(s.get("nine_target_man", 100)))
+        self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
         self._deadline_override = None
         self.restart_n = 0
@@ -618,6 +622,32 @@ class App:
                   font=BIG, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(0, 2))
         ttk.Checkbutton(g0, text="  6강이 필요한 줄도 별표 해제  (끄면 별표는 두고, 그 칸만 건너뛰어요)",
                         variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(2, 8))
+        ttk.Label(g0, text="나인 모으기 (나인이 모자랄 때)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
+        fm = ttk.Frame(g0); fm.pack(anchor="w", padx=10, pady=(2, 0))
+        ttk.Label(fm, text="나인이 ", font=BIG).pack(side="left")
+        ttk.Entry(fm, textvariable=self.v_low_man, width=6, font=BIG).pack(side="left")
+        ttk.Label(fm, text="만 미만이면 사냥터로 가서, ", font=BIG).pack(side="left")
+        ttk.Entry(fm, textvariable=self.v_tgt_man, width=6, font=BIG).pack(side="left")
+        ttk.Label(fm, text="만 이상 될 때까지 모읍니다", font=BIG).pack(side="left")
+        ff = ttk.Frame(g0); ff.pack(anchor="w", padx=10, pady=(4, 0), fill="x")
+        lbf = ttk.Frame(ff); lbf.pack(side="left")
+        ttk.Label(lbf, text="나인 사냥터 고르기\n(스크롤해서 클릭, Ctrl+클릭으로 여러 개)", font=("Malgun Gothic", 9), justify="left").pack(anchor="w")
+        sb = ttk.Scrollbar(lbf, orient="vertical")
+        self.lb_farm = tk.Listbox(lbf, selectmode="extended", height=6, width=16, exportselection=False, yscrollcommand=sb.set, font=BIG)
+        sb.config(command=self.lb_farm.yview)
+        for n in range(1, 40):
+            self.lb_farm.insert("end", "%d번 사냥터" % n)
+        self.lb_farm.pack(side="left"); sb.pack(side="left", fill="y")
+        self.lb_farm.bind("<<ListboxSelect>>", self.on_farm_pick)
+        rf = ttk.Frame(ff); rf.pack(side="left", padx=14, anchor="n")
+        ttk.Label(rf, text="고른 사냥터 번호 (직접 써도 됩니다):", font=("Malgun Gothic", 9)).pack(anchor="w", pady=(14, 0))
+        ttk.Entry(rf, textvariable=self.v_farm_text, width=28, font=BIG).pack(anchor="w")
+        ttk.Button(rf, text="저장", command=self.on_farm_save).pack(anchor="w", pady=(4, 0), ipadx=18, ipady=4)
+        self.v_farm_msg = tk.StringVar(value="")
+        ttk.Label(rf, textvariable=self.v_farm_msg, foreground="#070", font=("Malgun Gothic", 9)).pack(anchor="w")
+        ttk.Checkbutton(g0, text="  나인을 모을 때는 '분해만' 합니다 (수집/강화는 쉬고 사냥터 이동 후 분해만)",
+                        variable=self.v_farm_dis, command=self.save).pack(anchor="w", padx=10, pady=(4, 8))
+        self.sync_farm_list()
         q3 = ttk.Frame(g0); q3.pack(anchor="w", padx=10, pady=(2, 8))
         ttk.Label(q3, text="5강 한 번에 시도할 개수  ", font=BIG).pack(side="left", padx=(0, 8))
         for n in (1, 2, 3, 4):
@@ -793,6 +823,37 @@ class App:
         except (TypeError, ValueError):
             return default
 
+    def farm_numbers(self):
+        out = []
+        for x in self.v_farm_text.get().replace("번", " ").replace(",", " ").split():
+            if x.isdigit() and 1 <= int(x) <= 39 and int(x) not in out:
+                out.append(int(x))
+        return out
+
+    def sync_farm_list(self):
+        try:
+            self.lb_farm.selection_clear(0, "end")
+            for n in self.farm_numbers():
+                self.lb_farm.selection_set(n - 1)
+            nums = self.farm_numbers()
+            if nums:
+                self.lb_farm.see(nums[0] - 1)
+        except Exception:
+            pass
+
+    def on_farm_pick(self, _e=None):
+        self.v_farm_text.set(", ".join(str(i + 1) for i in self.lb_farm.curselection()))
+
+    def on_farm_save(self):
+        nums = self.farm_numbers()
+        if not nums:
+            self.v_farm_msg.set("번호를 하나 이상 고르세요")
+            return
+        self.v_farm_text.set(", ".join(str(n) for n in nums))
+        self.sync_farm_list()
+        self.save()
+        self.v_farm_msg.set("저장됨: %s번" % ", ".join(str(n) for n in nums))
+
     def on_levels(self):
         """The important-slot limit is never lower than the normal-slot limit."""
         if self.v_lvp.get() < self.v_lvn.get():
@@ -820,16 +881,26 @@ class App:
                 json.dump({"collect": self.v_collect.get(), "dismantle": self.v_dismantle.get(),
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
-                           "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get())}, f)
+                           "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
+                           "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
 
     def make_cfg(self):
         cfg = load_cfg()
+        self.save()
         collect, dismantle = self.v_collect.get(), self.v_dismantle.get()
         lvn = int(self.v_lvn.get())
         cfg["max_enhance_level"] = lvn
         cfg["priority_enhance_level"] = max(lvn, int(self.v_lvp.get()))
+        cfg["farm_grounds"] = self.farm_numbers() or [28, 29, 31, 32, 39]
+        try:
+            cfg["nine_low"] = int(float(self.v_low_man.get().replace(",", ".")) * 10000)
+            cfg["nine_target"] = int(float(self.v_tgt_man.get().replace(",", ".")) * 10000)
+        except ValueError:
+            cfg["nine_low"], cfg["nine_target"] = 100000, 1000000
+        cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)
         cfg["dismantle"] = bool(dismantle)

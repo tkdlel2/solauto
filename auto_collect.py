@@ -198,12 +198,44 @@ def nine_now(win):
         return None
 
 
+def farm_settings(cfg):
+    """(grounds, low, target) from the GUI settings (cfg) with the module defaults as fallback."""
+    gs = []
+    for x in (cfg.get("farm_grounds") or FARM_GROUNDS):
+        try:
+            gs.append(int(x))
+        except (TypeError, ValueError):
+            pass
+    gs = gs or list(FARM_GROUNDS)
+    try:
+        low = int(cfg.get("nine_low", NINE_LOW))
+        tgt = int(cfg.get("nine_target", FARM_TARGET))
+    except (TypeError, ValueError):
+        low, tgt = NINE_LOW, FARM_TARGET
+    return gs, low, max(tgt, low)
+
+
 def farm_money(win, cfg):
-    """Hunt on the money grounds (28, 29, 31, 32, 39 in turn) until the Nine reach FARM_TARGET. Returns 'ok', 'low', 'dead' or 'fail'."""
+    """Hunt on the money grounds (chosen in the GUI; default 28, 29, 31, 32, 39 in turn) until the Nine reach the target.
+    While farming only the DISMANTLE part of a round is run (no collection work). Returns 'ok', 'low', 'dead', 'stop' or 'fail'."""
+    import importlib
+    import round_runner as RR
+    import weight as WT
+    WT = importlib.reload(WT)
+    grounds, low, target = farm_settings(cfg)
+    dis_only = bool(cfg.get("farm_dismantle_only", True))
+    fcfg = dict(cfg)
+    if dis_only:
+        fcfg["enhance"] = False
+        fcfg["dismantle"] = True
+        fcfg["dismantle_leftovers"] = True
+    log("=== NINE FARMING: money grounds %s, until %s Nine%s ===" % (grounds, format(target, ","),
+        " - only dismantling while farming" if dis_only else ""))
     end = time.time() + FARM_MAX_MIN * 60
     k = 0
+    last_round = time.time()
     while time.time() < end:
-        g = FARM_GROUNDS[k % len(FARM_GROUNDS)]
+        g = grounds[k % len(grounds)]
         k += 1
         if not GN.goto(win, g):
             log("could not go to the money ground %d" % g)
@@ -216,10 +248,21 @@ def farm_money(win, cfg):
             n = nine_now(win)
             if n is None:
                 log("Nine: not readable yet")
-                continue
-            log("Nine: %s (money ground %d)" % (format(n, ","), g))
-            if n >= FARM_TARGET:
-                return "ok"
+            else:
+                log("Nine: %s (money ground %d)" % (format(n, ","), g))
+                if n >= target:
+                    return "ok"
+            try:
+                w = WT.weight_now(win)
+            except Exception:
+                w = None
+            heavy = w is not None and w >= WEIGHT_LIMIT
+            if heavy or time.time() - last_round >= 180:
+                log("money ground %d: %s round (%s)" % (g, "dismantle-only" if dis_only else "full", "weight" if heavy else "interval"))
+                rr = RR.run_round(win, fcfg)
+                last_round = time.time()
+                if rr == "stop":
+                    return "stop"
     log("farming time is over (%d min) -> going back" % FARM_MAX_MIN)
     return "ok"
 
@@ -246,8 +289,8 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         log("ground %d: nothing open here -> skipped without hunting" % g)
         return "ok"
     n0 = nine_now(win)
-    if n0 is not None and n0 < NINE_LOW:
-        log("Nine %s is below %s -> farming on the money grounds first" % (format(n0, ","), format(NINE_LOW, ",")))
+    if n0 is not None and n0 < farm_settings(cfg)[1]:
+        log("Nine %s is below %s -> farming on the money grounds first" % (format(n0, ","), format(farm_settings(cfg)[1], ",")))
         v = farm_money(win, cfg)
         if v != "ok":
             return v
@@ -276,6 +319,18 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
             log("bag weight %.2f%%" % w)
             if w >= WEIGHT_LIMIT:
                 why = "weight %.0f%% >= %d%%" % (w, WEIGHT_LIMIT)
+        if why is None:
+            nn = nine_now(win)
+            if nn is not None and nn < farm_settings(cfg)[1]:
+                log("Nine %s is below %s -> farming on the money grounds" % (format(nn, ","), format(farm_settings(cfg)[1], ",")))
+                v = farm_money(win, cfg)
+                if v != "ok":
+                    return v
+                log("enough Nine again -> back to ground %d" % g)
+                if not GN.goto(win, g):
+                    return "fail"
+                last_round = time.time()
+                continue
         if why is None and time.time() - last_round >= round_minutes * 60:
             why = "interval"
         if why is None:
@@ -287,7 +342,7 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
         if rr == "stop":
             return "stop"
         if rr == "poor":
-            log("not enough Nine for scrolls -> going to ground %d to earn Nine" % FARM_GROUND)
+            log("not enough Nine for scrolls -> going to the money grounds to earn Nine")
             v = farm_money(win, cfg)
             if v != "ok":
                 return v
