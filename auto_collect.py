@@ -579,7 +579,7 @@ def heal_guard(win, cfg, stop):
             last = time.time()
             went = False
             t0 = time.time()
-            while time.time() - t0 < 9 and not stop.is_set():
+            while time.time() - t0 < 20 and not stop.is_set():
                 time.sleep(0.4)
                 if not hud_present(shot(win)):
                     went = True
@@ -590,7 +590,7 @@ def heal_guard(win, cfg, stop):
                 for _ in range(2):
                     click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.6)
                 t0 = time.time()
-                while time.time() - t0 < 9 and not stop.is_set():
+                while time.time() - t0 < 20 and not stop.is_set():
                     time.sleep(0.4)
                     if not hud_present(shot(win)):
                         went = True
@@ -601,7 +601,7 @@ def heal_guard(win, cfg, stop):
                 RETURNED.set()
             else:
                 fails += 1
-                log("return did not start within 9 s (%d in a row; stunned / blocked?) -> trying again" % fails)
+                log("return did not start within 20 s (%d in a row; stunned / blocked?) -> trying again" % fails)
                 last = time.time() - 2.0
         except BaseException as e:             # also the Delete-key stop exception: the guard just ends
             if isinstance(e, Exception):
