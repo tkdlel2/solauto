@@ -245,6 +245,9 @@ class App:
         self.v_farm_text = tk.StringVar(value=str(s.get("farm_grounds", "28, 29, 31, 32, 39")))
         self.v_low_man = tk.StringVar(value=str(s.get("nine_low_man", 10)))
         self.v_tgt_man = tk.StringVar(value=str(s.get("nine_target_man", 100)))
+        self.v_heal_on = tk.BooleanVar(value=bool(s.get("heal_on", True)))
+        self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct", 67)))
+        self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
         self._deadline_override = None
@@ -632,6 +635,13 @@ class App:
                   font=BIG, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(0, 2))
         ttk.Checkbutton(g0, text="  6강이 필요한 줄도 별표 해제  (끄면 별표는 두고, 그 칸만 건너뛰어요)",
                         variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(2, 8))
+        ttk.Label(g0, text="캐릭터 보호 (자꾸 죽을 때)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
+        hf = ttk.Frame(g0); hf.pack(anchor="w", padx=10, pady=(2, 6))
+        ttk.Checkbutton(hf, text="HP(빨간 게이지)가 ", variable=self.v_heal_on, command=self.save).pack(side="left")
+        ttk.Entry(hf, textvariable=self.v_heal_pct, width=4, font=BIG).pack(side="left")
+        ttk.Label(hf, text="% 아래로 줄면 F5를 ", font=BIG).pack(side="left")
+        ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIG).pack(side="left")
+        ttk.Label(hf, text="번 누르기  (67% = 3분의 1쯤 줄었을 때)", font=BIG).pack(side="left")
         ttk.Label(g0, text="나인 모으기 (나인이 모자랄 때)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
         fm = ttk.Frame(g0); fm.pack(anchor="w", padx=10, pady=(2, 0))
         ttk.Label(fm, text="나인이 ", font=BIG).pack(side="left")
@@ -892,7 +902,8 @@ class App:
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
-                           "exe_name": self.exe_name, "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
+                           "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -910,6 +921,12 @@ class App:
             cfg["nine_target"] = int(float(self.v_tgt_man.get().replace(",", ".")) * 10000)
         except ValueError:
             cfg["nine_low"], cfg["nine_target"] = 100000, 1000000
+        try:
+            cfg["heal_on"] = bool(self.v_heal_on.get())
+            cfg["heal_pct"] = int(float(self.v_heal_pct.get()))
+            cfg["heal_presses"] = int(float(self.v_heal_n.get()))
+        except ValueError:
+            cfg["heal_pct"], cfg["heal_presses"] = 67, 3
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)

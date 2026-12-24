@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import time
 import cv2
 import numpy as np
@@ -392,7 +393,47 @@ def handle(verdict, g, win, state):
     return False
 
 
+def heal_guard(win, cfg, stop):
+    """Background watcher: when the red HP bar has lost about a third (below heal_pct percent) and we are on the field screen,
+    F5 (the potion) is pressed several times. Looks twice a second; waits a few seconds after pressing."""
+    pct = max(5, min(95, int(cfg.get("heal_pct", 67)))) / 100.0
+    presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
+    log("heal guard on: F5 x%d when HP is below %d%%" % (presses, int(pct * 100)))
+    last = 0.0
+    while not stop.is_set():
+        try:
+            time.sleep(0.5)
+            if time.time() - last < 3.0:
+                continue
+            img = shot(win)
+            f = hp_fraction(img)
+            if f is None or f <= DEAD_HP or f >= pct or not hud_present(img):
+                continue
+            for _ in range(presses):
+                pyautogui.press("f5")
+                time.sleep(0.25)
+            last = time.time()
+            log("HP %d%% -> F5 x%d" % (int(f * 100), presses))
+        except BaseException as e:             # also the Delete-key stop exception: the guard just ends
+            if isinstance(e, Exception):
+                log("heal guard: %s" % e)
+                time.sleep(2)
+                continue
+            return
+
+
 def run(cfg, grounds, minutes, round_minutes):
+    stop = threading.Event()
+    win0 = find_game_window()
+    if win0 is not None and cfg.get("heal_on", True):
+        threading.Thread(target=heal_guard, args=(win0, cfg, stop), daemon=True).start()
+    try:
+        return _run_inner(cfg, grounds, minutes, round_minutes)
+    finally:
+        stop.set()
+
+
+def _run_inner(cfg, grounds, minutes, round_minutes):
     """grounds = list of numbers, or ['plan'] = build the plan from the collection screen (filter + incomplete tab)."""
     import importlib
     import collect_plan as CP
