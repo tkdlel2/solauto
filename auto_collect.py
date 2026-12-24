@@ -517,14 +517,16 @@ def handle(verdict, g, win, state):
 
 def heal_guard(win, cfg, stop):
     """Background watcher: when the red HP bar is below heal_pct percent and we are on the field screen, the return scroll
-    (F5) is used. The scroll is cancelled while auto hunting is running (the character keeps moving/attacking), so Y is
-    pressed first to stop the hunting. Looks twice a second; checks that the return really started (loading picture)."""
+    (F5) is pressed right away (Y is NOT pressed first). The game window is brought to the front before every key press
+    (keyfocus). The guard checks that the return really started (loading picture). Only when the return did not start
+    twice in a row (hunting may cancel the cast) it stops the auto hunting once with Y as the last resort."""
     import autohunt
     pct = max(5, min(95, int(cfg.get("heal_pct", 70)))) / 100.0
     presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
-    log("return guard on: return scroll (F5) x%d when HP is below %d%% (auto hunting is stopped first)" % (presses, int(pct * 100)))
+    log("return guard on: return scroll (F5) x%d right away when HP is below %d%%" % (presses, int(pct * 100)))
     last = 0.0
-    hunt_off = False                 # True: this guard has switched the auto hunting off and it is not back on yet
+    fails = 0                        # how many return attempts in a row did not start
+    hunt_off = False                 # True: the last-resort Y switched the auto hunting off and it is not back on yet
     while not stop.is_set():
         try:
             time.sleep(0.5)
@@ -535,44 +537,37 @@ def heal_guard(win, cfg, stop):
             if f is None or f <= DEAD_HP or not hud_present(img):
                 continue
             if f >= pct:
+                fails = 0
                 if hunt_off:                                  # HP is fine again but the return never started: hunt again
                     log("HP %d%% again -> auto hunting back on" % int(f * 100))
                     autohunt.start(win, log)
                     hunt_off = False
                     last = time.time()
                 continue
-            log("HP %d%% -> stopping auto hunting (Y) and using the return scroll (F5)" % int(f * 100))
-            if not hunt_off:
+            if fails >= 2 and not hunt_off:
+                log("the return did not start twice -> last resort: stopping the auto hunting (Y) first")
                 pyautogui.press("y")
                 hunt_off = True
                 time.sleep(0.4)
+            log("HP %d%% -> return scroll (F5) x%d" % (int(f * 100), presses))
             for _ in range(presses):
                 pyautogui.press("f5")
                 time.sleep(0.4)
             last = time.time()
             went = False
-            fixed = False
             t0 = time.time()
             while time.time() - t0 < 15 and not stop.is_set():
                 time.sleep(0.5)
-                im2 = shot(win)
-                if not hud_present(im2):
+                if not hud_present(shot(win)):
                     went = True
                     break
-                if not fixed and autohunt.banner(im2):         # the Y switched hunting ON (it was off before): switch it off again
-                    log("the Y switched auto hunting ON (it was off) -> pressing Y again")
-                    pyautogui.press("y")
-                    fixed = True
-                    time.sleep(0.4)
-                    for _ in range(presses):
-                        pyautogui.press("f5")
-                        time.sleep(0.4)
-                    t0 = time.time()
             if went:
+                fails = 0
                 hunt_off = False                              # the town resets it; the hunting loop starts it again
                 RETURNED.set()
             else:
-                log("return did not start within 15 s (stunned / blocked?) -> trying again")
+                fails += 1
+                log("return did not start within 15 s (%d in a row; stunned / blocked?) -> trying again" % fails)
                 last = time.time() - 2.0
         except BaseException as e:             # also the Delete-key stop exception: the guard just ends
             if isinstance(e, Exception):
