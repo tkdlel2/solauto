@@ -609,6 +609,69 @@ def _run_inner(cfg, grounds, minutes, round_minutes):
             return
 
 
+def hunt_only(cfg):
+    """Hunting WITHOUT collecting: walk to one of the chosen grounds, keep auto hunting on, dismantle the bag when it gets heavy
+    (or every few minutes), and stay protected (HP guard, death -> revive + restore + shop, the other character)."""
+    import importlib
+    import random
+    import round_runner as RR
+    import weight as WT
+    import autohunt
+    WT = importlib.reload(WT)
+    stop = threading.Event()
+    CFG.clear()
+    CFG.update(cfg)
+    win = find_game_window()
+    if win is None:
+        log("game window not found")
+        return "fail"
+    if cfg.get("heal_on", True):
+        threading.Thread(target=heal_guard, args=(win, cfg, stop), daemon=True).start()
+    gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
+    if not gs:
+        log("hunt only: no ground number was entered in the return-ground boxes -> stopped")
+        return "fail"
+    interval = max(1, int(cfg.get("hunt_round_min", 3))) * 60
+    fcfg = dict(cfg)
+    fcfg["enhance"] = False
+    fcfg["dismantle"] = True
+    fcfg["dismantle_leftovers"] = True
+    log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %d min ===" % (gs, interval // 60))
+    try:
+        g = random.choice(gs)
+        while not GN.goto(win, g):
+            log("hunt only: could not go to ground %d -> retrying in 30 s" % g)
+            sleep_checked(30)
+            g = random.choice(gs)
+        autohunt.start(win, log)
+        last_round = time.time()
+        while True:
+            v = watch(win, 120, g)
+            if v == "returned":
+                g = after_return(win, cfg) or random.choice(gs)
+                if GN.goto(win, g):
+                    autohunt.start(win, log)
+                last_round = time.time()
+                continue
+            if v == "dead":
+                log("hunt only: dead -> the death screen handler takes over")
+                sleep_checked(5)
+                continue
+            try:
+                w = WT.weight_now(win)
+            except Exception:
+                w = None
+            heavy = w is not None and w >= WEIGHT_LIMIT
+            if heavy or time.time() - last_round >= interval:
+                log("hunt only: dismantle round (%s)" % ("weight" if heavy else "interval"))
+                if RR.run_round(win, fcfg) == "stop":
+                    return "stop"
+                last_round = time.time()
+                close_windows(win)
+    finally:
+        stop.set()
+
+
 def main(mode="hp", arg=None, cfg=None):
     win = find_game_window()
     if win is None:
@@ -622,3 +685,5 @@ def main(mode="hp", arg=None, cfg=None):
     elif mode == "run":
         grounds, minutes, rmin = arg
         run(cfg, grounds, minutes, rmin)
+    elif mode == "hunt":
+        hunt_only(cfg)

@@ -643,6 +643,17 @@ class App:
         ttk.Label(sg, text="두 번째 캐릭터(전환 버튼의 캐릭터)가 죽었다 살아난 뒤 갈 사냥터 번호 (1~60, 월드맵 목록 번호):", font=BIGH).pack(anchor="w")
         ttk.Entry(sg, textvariable=self.v_sub_ground, width=8, font=BIGH).pack(anchor="w", pady=2)
         ttk.Button(ph, text="저장", command=self.save).pack(anchor="w", padx=14, pady=(4, 8), ipadx=24, ipady=6)
+        hb = ttk.LabelFrame(ph, text="  수집 없이 '사냥 + 분해'만 하기 (죽음 대비 포함)  ")
+        hb.pack(fill="x", padx=14, pady=(6, 4))
+        ttk.Label(hb, text="위의 '귀환 뒤 돌아갈 사냥터 번호' 중 하나로 가서 자동 사냥(Y)을 켜 두고, 가방이 무거워지거나 몇 분마다 분해만 합니다.\n"
+                           "HP가 줄면 귀환(F5), 죽으면 부활·복구·상점 구매, 두 번째 캐릭터 대기/사망 처리도 함께 돌아갑니다.",
+                  font=("Malgun Gothic", 10), foreground="#333", justify="left", wraplength=700).pack(anchor="w", padx=8, pady=4)
+        hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
+        ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
+        ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
+        ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")
+        self.tlog_h = tk.Text(ph, height=9, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog_h.pack(fill="both", expand=True, padx=14, pady=(2, 6))
         ttk.Label(ph, text="• 70% = 빨간 게이지가 3분의 1쯤 줄었을 때 (기본값)\n• 값을 바꾼 뒤 '저장'을 누르고, 시작을 다시 눌러야 적용돼요\n"
                            "• 가방/강화창 같은 창이 열려 있을 때는 누르지 않아요\n• 귀환 주문서가 떨어지면 귀환이 안 돼요 (상점 구매가 필요)",
                   font=BIGH, foreground="#333", justify="left").pack(anchor="w", padx=14, pady=6)
@@ -702,6 +713,7 @@ class App:
                    command=lambda: self.run_test(self.tlog0, self._job_auto, "plan")).pack(fill="x", padx=14, pady=(6, 4), ipady=14)
         ttk.Button(p0, text="▶ ② 시작  (즐겨찾기 수집 채우기)",
                    command=lambda: self.run_test(self.tlog0, self._job_auto, "run")).pack(fill="x", padx=14, pady=6, ipady=26)
+        ttk.Button(p0, text="■ 중지  (Delete 키)    이어서 시작: Insert 키", command=self.stop_now).pack(fill="x", padx=14, pady=(0, 4), ipady=8)
         self.tlog0 = tk.Text(p0, height=14, state="disabled", font=("Consolas", 10), bg="#111", fg="#ddd")
         self.tlog0.pack(fill="both", expand=True, padx=14, pady=8)
         self.nb.select(p0)
@@ -729,6 +741,20 @@ class App:
         mode, _, num = arg.partition(":")
         N.main(mode, num)
         print("\n끝.")
+
+    def _job_hunt(self, mode):
+        reload_all()
+        import importlib as _il
+        A = sys.modules.get("auto_collect")
+        A = _il.reload(A) if A else _il.import_module("auto_collect")
+        A.main("hunt", None, self.make_cfg())
+
+    def stop_now(self):
+        """The stop buttons: the same as the Delete key."""
+        if self.running:
+            STOP_FLAG.set()
+            self.stop_event.set()
+            self.status.set("멈추는 중...")
 
     def _job_auto(self, mode):
         reload_all()
@@ -1107,11 +1133,22 @@ class App:
                 ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
                 if ins and not was_ins and not self.running and not self.test_busy:
                     self.set_status("Insert 키 눌림 - 이어서 시작")
-                    self.root.after(0, lambda: self.run_test(self.tlog0, self._job_auto, "run"))
+                    self.root.after(0, self.insert_pressed)
                 was_ins = ins
             except Exception:
                 pass
             time.sleep(0.03)
+
+    def insert_pressed(self):
+        """Insert resumes the job of the tab that is in front (hunt-only tab or the collection tab)."""
+        try:
+            cur = self.nb.tab(self.nb.select(), "text")
+        except Exception:
+            cur = ""
+        if "귀환" in cur:
+            self.run_test(self.tlog_h, self._job_hunt, "run")
+        else:
+            self.run_test(self.tlog0, self._job_auto, "run")
 
     def sleep(self, sec):
         end = time.time() + sec
