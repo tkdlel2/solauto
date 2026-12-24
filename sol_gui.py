@@ -507,6 +507,13 @@ class App:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
             self.run_test(self.tlog_h, self._job_hunt, d.get("hunt"))
             return
+        if d and "v" not in d and not d.get("loop") and not d.get("hunt") and not self.running:
+            # restarted by an OLD version's idle update (it only updates when its job has ended, and never resumes it):
+            # continue the hunting job here (Delete / stop button stops it)
+            self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다 (옛 버전에서 넘어옴)")
+            self.ulog("resume: restarted by an old version -> starting the hunting job")
+            self.run_test(self.tlog_h, self._job_hunt, "run")
+            return
         if d and d.get("loop") and not self.running:
             self._deadline_override = d.get("deadline")
             self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
@@ -582,7 +589,7 @@ class App:
         """Start a fresh copy of this program, then close this one."""
         try:
             with open(RESUME_FILE, "w", encoding="utf-8") as f:
-                json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "hunt": hunt, "n": self.restart_n + 1}, f)
+                json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "hunt": hunt, "v": 2, "n": self.restart_n + 1}, f)
             env = dict(os.environ)
             env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"      # the new copy must unpack itself (not reuse this one's temp folder)
             env.pop("_MEIPASS2", None)
