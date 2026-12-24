@@ -549,8 +549,8 @@ def heal_guard(win, cfg, stop):
                     hunt_off = False
                     last = time.time()
                 continue
-            if fails >= 2 and not hunt_off:
-                log("the return did not start twice -> last resort: stopping the auto hunting (Y) first")
+            if fails >= 1 and not hunt_off:
+                log("F5 and the mouse click did not start the return (auto hunting cancels it) -> stopping the auto hunting (Y) first")
                 pyautogui.press("y")
                 hunt_off = True
                 time.sleep(0.4)
@@ -561,8 +561,8 @@ def heal_guard(win, cfg, stop):
             last = time.time()
             went = False
             t0 = time.time()
-            while time.time() - t0 < 15 and not stop.is_set():
-                time.sleep(0.5)
+            while time.time() - t0 < 9 and not stop.is_set():
+                time.sleep(0.4)
                 if not hud_present(shot(win)):
                     went = True
                     break
@@ -572,8 +572,8 @@ def heal_guard(win, cfg, stop):
                 for _ in range(2):
                     click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.6)
                 t0 = time.time()
-                while time.time() - t0 < 12 and not stop.is_set():
-                    time.sleep(0.5)
+                while time.time() - t0 < 9 and not stop.is_set():
+                    time.sleep(0.4)
                     if not hud_present(shot(win)):
                         went = True
                         break
@@ -583,7 +583,7 @@ def heal_guard(win, cfg, stop):
                 RETURNED.set()
             else:
                 fails += 1
-                log("return did not start within 15 s (%d in a row; stunned / blocked?) -> trying again" % fails)
+                log("return did not start within 9 s (%d in a row; stunned / blocked?) -> trying again" % fails)
                 last = time.time() - 2.0
         except BaseException as e:             # also the Delete-key stop exception: the guard just ends
             if isinstance(e, Exception):
