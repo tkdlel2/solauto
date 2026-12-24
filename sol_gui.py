@@ -246,7 +246,7 @@ class App:
         self.v_low_man = tk.StringVar(value=str(s.get("nine_low_man", 10)))
         self.v_tgt_man = tk.StringVar(value=str(s.get("nine_target_man", 100)))
         self.v_heal_on = tk.BooleanVar(value=bool(s.get("heal_on", True)))
-        self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct", 67)))
+        self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct70", 70)))
         self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
@@ -614,6 +614,25 @@ class App:
         self.tlog3 = tk.Text(p3, height=18, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
         self.tlog3.pack(fill="both", expand=True, padx=12, pady=8)
 
+        # ---- return-scroll tab (HP protection)
+        ph = ttk.Frame(self.nb)
+        self.nb.insert(1, ph, text="  귀환(HP 보호)  ")
+        BIGH = ("Malgun Gothic", 11)
+        ttk.Label(ph, text="HP가 줄면 귀환 (F5)", font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
+        ttk.Label(ph, text="캐릭터가 자꾸 죽을 때를 위한 안전장치예요. 수집이 돌아가는 동안 빨간 HP 게이지를 0.5초마다 보다가, "
+                           "정해 둔 % 아래로 줄면 귀환(F5)을 여러 번 누릅니다. 마을에 도착하면 귀환 주문서를 다시 사고, 하던 사냥터로 돌아가요.",
+                  font=BIGH, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=14, pady=(0, 10))
+        hf = ttk.Frame(ph); hf.pack(anchor="w", padx=14, pady=6)
+        ttk.Checkbutton(hf, text="사용하기:  HP가 ", variable=self.v_heal_on, command=self.save).pack(side="left")
+        ttk.Entry(hf, textvariable=self.v_heal_pct, width=4, font=BIGH).pack(side="left")
+        ttk.Label(hf, text="% 아래로 줄면 귀환(F5)을 ", font=BIGH).pack(side="left")
+        ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIGH).pack(side="left")
+        ttk.Label(hf, text="번 누르기", font=BIGH).pack(side="left")
+        ttk.Button(ph, text="저장", command=self.save).pack(anchor="w", padx=14, pady=(4, 8), ipadx=24, ipady=6)
+        ttk.Label(ph, text="• 70% = 빨간 게이지가 3분의 1쯤 줄었을 때 (기본값)\n• 값을 바꾼 뒤 '저장'을 누르고, 시작을 다시 눌러야 적용돼요\n"
+                           "• 가방/강화창 같은 창이 열려 있을 때는 누르지 않아요\n• 귀환 주문서가 떨어지면 귀환이 안 돼요 (상점 구매가 필요)",
+                  font=BIGH, foreground="#333", justify="left").pack(anchor="w", padx=14, pady=6)
+
         # ---- simple start tab (first tab)
         p0 = ttk.Frame(self.nb)
         self.nb.insert(0, p0, text="  ▶ 시작  ")
@@ -635,13 +654,6 @@ class App:
                   font=BIG, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=10, pady=(0, 2))
         ttk.Checkbutton(g0, text="  6강이 필요한 줄도 별표 해제  (끄면 별표는 두고, 그 칸만 건너뛰어요)",
                         variable=self.v_unstar, command=self.save).pack(anchor="w", padx=10, pady=(2, 8))
-        ttk.Label(g0, text="캐릭터 보호 (자꾸 죽을 때)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
-        hf = ttk.Frame(g0); hf.pack(anchor="w", padx=10, pady=(2, 6))
-        ttk.Checkbutton(hf, text="HP(빨간 게이지)가 ", variable=self.v_heal_on, command=self.save).pack(side="left")
-        ttk.Entry(hf, textvariable=self.v_heal_pct, width=4, font=BIG).pack(side="left")
-        ttk.Label(hf, text="% 아래로 줄면 F5를 ", font=BIG).pack(side="left")
-        ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIG).pack(side="left")
-        ttk.Label(hf, text="번 누르기  (67% = 3분의 1쯤 줄었을 때)", font=BIG).pack(side="left")
         ttk.Label(g0, text="나인 모으기 (나인이 모자랄 때)", font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=10, pady=(4, 0))
         fm = ttk.Frame(g0); fm.pack(anchor="w", padx=10, pady=(2, 0))
         ttk.Label(fm, text="나인이 ", font=BIG).pack(side="left")
@@ -902,7 +914,7 @@ class App:
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
-                           "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
+                           "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
                            "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
@@ -926,7 +938,7 @@ class App:
             cfg["heal_pct"] = int(float(self.v_heal_pct.get()))
             cfg["heal_presses"] = int(float(self.v_heal_n.get()))
         except ValueError:
-            cfg["heal_pct"], cfg["heal_presses"] = 67, 3
+            cfg["heal_pct"], cfg["heal_presses"] = 70, 3
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)

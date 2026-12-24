@@ -116,12 +116,35 @@ def close_windows(win, tries=4):
     return hud_present(shot(win))
 
 
+RETURNED = threading.Event()        # set by the heal guard after it pressed F5 (return scroll): the hunting loop must react
+GUARD_QUIET_UNTIL = [0.0]
+
+
+def after_return(win, cfg):
+    """The character used the return scroll (F5) and stands in town: wait for the cast, buy new scrolls, and the caller walks back."""
+    log("returned to town (HP guard) -> waiting for the teleport")
+    for _ in range(20):
+        time.sleep(1.0)
+        pyautogui.moveRel(0, 0)
+    RETURNED.clear()
+    try:
+        import town_shop
+        town_shop.buy_return_scrolls(win, cfg, log)
+    except ImportError:
+        log("shop purchase of return scrolls: not built yet")
+    except Exception as e:
+        log("shop purchase failed: %s" % e)
+    GUARD_QUIET_UNTIL[0] = time.time() + 20
+
+
 def watch(win, seconds, label):
     """Hunt for `seconds`; returns 'ok', 'low' (HP too low) or 'dead'."""
     end = time.time() + seconds
     low_n = dead_n = 0
     while time.time() < end:
         sleep_checked(10)
+        if RETURNED.is_set():
+            return "returned"
         img = shot(win)
         learn_hud(img)
         f = hp_fraction(img)
@@ -256,6 +279,11 @@ def farm_money(win, cfg):
         until = min(end, time.time() + FARM_STAY_MIN * 60)
         while time.time() < until:
             v = watch(win, 120, g)
+            if v == "returned":
+                after_return(win, cfg)
+                if not GN.goto(win, g):
+                    return "fail"
+                continue
             if v != "ok":
                 return v
             rg = nine_range(win)
@@ -319,6 +347,12 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     last_was_weight = False
     while time.time() < end:
         verdict = watch(win, min(120, max(5, end - time.time())), g)
+        if verdict == "returned":
+            after_return(win, cfg)
+            if not GN.goto(win, g):
+                return "fail"
+            last_round = time.time()
+            continue
         if verdict != "ok":
             return verdict
         why = None
@@ -396,14 +430,14 @@ def handle(verdict, g, win, state):
 def heal_guard(win, cfg, stop):
     """Background watcher: when the red HP bar has lost about a third (below heal_pct percent) and we are on the field screen,
     F5 (the potion) is pressed several times. Looks twice a second; waits a few seconds after pressing."""
-    pct = max(5, min(95, int(cfg.get("heal_pct", 67)))) / 100.0
+    pct = max(5, min(95, int(cfg.get("heal_pct", 70)))) / 100.0
     presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
-    log("heal guard on: F5 x%d when HP is below %d%%" % (presses, int(pct * 100)))
+    log("return guard on: return scroll (F5) x%d when HP is below %d%%" % (presses, int(pct * 100)))
     last = 0.0
     while not stop.is_set():
         try:
             time.sleep(0.5)
-            if time.time() - last < 3.0:
+            if time.time() - last < 3.0 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
                 continue
             img = shot(win)
             f = hp_fraction(img)
@@ -413,7 +447,8 @@ def heal_guard(win, cfg, stop):
                 pyautogui.press("f5")
                 time.sleep(0.25)
             last = time.time()
-            log("HP %d%% -> F5 x%d" % (int(f * 100), presses))
+            RETURNED.set()
+            log("HP %d%% -> return scroll (F5) x%d" % (int(f * 100), presses))
         except BaseException as e:             # also the Delete-key stop exception: the guard just ends
             if isinstance(e, Exception):
                 log("heal guard: %s" % e)
