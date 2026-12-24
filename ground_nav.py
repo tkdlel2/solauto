@@ -141,7 +141,12 @@ def _find(win, tpl):
 
 def _search_tab(win, tpl, n, scrolls, walk):
     to_top(win)
+    prev = None
     for i in range(scrolls):
+        cur = column(win)
+        if prev is not None and np.mean(np.abs(cur.astype(int) - prev.astype(int))) < 1.0:
+            return False                            # the list did not move any more: end of the list reached
+        prev = cur
         hit = _find(win, tpl)
         if hit:
             y, score = hit
@@ -164,7 +169,7 @@ def goto(win, n, walk=True):
         return False
     click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
     click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
-    if _search_tab(win, tpl, n, 6, walk):
+    if _search_tab(win, tpl, n, 40, walk):
         return True
     log("goto %d: not in the favourites -> searching the region list" % n)
     click_n(win, TAB_REGION_INFO[0], TAB_REGION_INFO[1], 0.9)
