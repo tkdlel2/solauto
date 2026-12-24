@@ -249,6 +249,7 @@ class App:
         self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct70", 70)))
         self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
         self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
+        self.v_sub_ground = tk.StringVar(value=str(s.get("sub_ground", "50")))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
         self._deadline_override = None
@@ -630,8 +631,11 @@ class App:
         ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIGH).pack(side="left")
         ttk.Label(hf, text="번 누르기", font=BIGH).pack(side="left")
         rg = ttk.Frame(ph); rg.pack(anchor="w", padx=14, pady=6)
-        ttk.Label(rg, text="귀환 뒤 돌아갈 사냥터 번호 (쉼표로 구분, 이 중 하나를 랜덤으로 고름):", font=BIGH).pack(anchor="w")
+        ttk.Label(rg, text="귀환 뒤 돌아갈 사냥터 번호 (1~60, 쉼표로 구분, 이 중 하나를 랜덤으로 고름):", font=BIGH).pack(anchor="w")
         ttk.Entry(rg, textvariable=self.v_ret_grounds, width=34, font=BIGH).pack(anchor="w", pady=2)
+        sg = ttk.Frame(ph); sg.pack(anchor="w", padx=14, pady=6)
+        ttk.Label(sg, text="두 번째 캐릭터(전환 버튼의 캐릭터)가 죽었다 살아난 뒤 갈 사냥터 번호 (1~60, 월드맵 목록 번호):", font=BIGH).pack(anchor="w")
+        ttk.Entry(sg, textvariable=self.v_sub_ground, width=8, font=BIGH).pack(anchor="w", pady=2)
         ttk.Button(ph, text="저장", command=self.save).pack(anchor="w", padx=14, pady=(4, 8), ipadx=24, ipady=6)
         ttk.Label(ph, text="• 70% = 빨간 게이지가 3분의 1쯤 줄었을 때 (기본값)\n• 값을 바꾼 뒤 '저장'을 누르고, 시작을 다시 눌러야 적용돼요\n"
                            "• 가방/강화창 같은 창이 열려 있을 때는 누르지 않아요\n• 귀환 주문서가 떨어지면 귀환이 안 돼요 (상점 구매가 필요)",
@@ -919,7 +923,7 @@ class App:
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
-                           "return_grounds": self.v_ret_grounds.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "return_grounds": self.v_ret_grounds.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -943,7 +947,9 @@ class App:
             cfg["heal_presses"] = int(float(self.v_heal_n.get()))
         except ValueError:
             cfg["heal_pct"], cfg["heal_presses"] = 70, 3
-        cfg["return_grounds"] = [int(x) for x in self.v_ret_grounds.get().replace("번", " ").replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 39]
+        cfg["return_grounds"] = [int(x) for x in self.v_ret_grounds.get().replace("번", " ").replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60]
+        sgv = self.v_sub_ground.get().replace("번", " ").strip()
+        cfg["sub_ground"] = int(sgv) if sgv.isdigit() and 1 <= int(sgv) <= 60 else 50
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)

@@ -152,10 +152,8 @@ def companion_recover(win, cfg):
         town_shop.buy_return_scrolls(win, cfg, log)
     except Exception as e:
         log("shop purchase failed: %s" % e)
-    g = pick_return_ground(cfg)
-    if g is None:
-        gs = cfg.get("farm_grounds") or [28]
-        g = int(gs[0])
+    g = int(cfg.get("sub_ground") or 50)          # the ground chosen in the GUI for this (stronger) character
+    log("other character: going to ground %d" % g)
     if GN.goto(win, g):
         time.sleep(2.0)
         import autohunt                      # death stopped the auto hunting: start it again (Y + banner check)
@@ -172,7 +170,7 @@ def companion_recover(win, cfg):
 def pick_return_ground(cfg):
     """Random choice among the grounds the user listed for walking back after a return (None = keep the old one)."""
     import random
-    gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 39]
+    gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
     g = random.choice(gs) if gs else None
     if g:
         log("return: walking back to ground %d (random pick of %s)" % (g, gs))
