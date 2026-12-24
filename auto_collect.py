@@ -515,6 +515,9 @@ def handle(verdict, g, win, state):
     return False
 
 
+SCROLL_SLOT = (813, 650)           # the F5 quick slot (return scroll) in the normalized 1267x722 game picture
+
+
 def heal_guard(win, cfg, stop):
     """Background watcher: when the red HP bar is below heal_pct percent and we are on the field screen, the return scroll
     (F5) is pressed right away (Y is NOT pressed first). The game window is brought to the front before every key press
@@ -561,6 +564,17 @@ def heal_guard(win, cfg, stop):
                 if not hud_present(shot(win)):
                     went = True
                     break
+            if not went and not stop.is_set():                # F5 did not work: click the scroll in the quick slot with the mouse
+                from fav_cleanup import click_n
+                log("F5 did not start the return -> clicking the return scroll slot with the mouse")
+                for _ in range(2):
+                    click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.6)
+                t0 = time.time()
+                while time.time() - t0 < 12 and not stop.is_set():
+                    time.sleep(0.5)
+                    if not hud_present(shot(win)):
+                        went = True
+                        break
             if went:
                 fails = 0
                 hunt_off = False                              # the town resets it; the hunting loop starts it again
