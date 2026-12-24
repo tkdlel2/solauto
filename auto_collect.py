@@ -152,11 +152,20 @@ def watch(win, seconds, label):
     """Hunt for `seconds`; returns 'ok', 'low' (HP too low) or 'dead'."""
     end = time.time() + seconds
     low_n = dead_n = 0
+    ah_next = 0.0
     while time.time() < end:
         sleep_checked(10)
         if RETURNED.is_set():
             return "returned"
         img = shot(win)
+        if time.time() >= ah_next and hud_present(img):      # keep the game's auto hunting (Y) running
+            ah_next = time.time() + 60
+            try:
+                import autohunt
+                autohunt.ensure(win, log, True)
+            except Exception as e:
+                log("auto hunting check failed: %s" % e)
+            img = shot(win)
         learn_hud(img)
         f = hp_fraction(img)
         if f is None:
