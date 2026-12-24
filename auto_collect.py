@@ -532,12 +532,14 @@ def heal_guard(win, cfg, stop):
     hunt_off = False                 # True: the last-resort Y switched the auto hunting off and it is not back on yet
     while not stop.is_set():
         try:
-            time.sleep(0.5)
-            if time.time() - last < 3.0 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
+            time.sleep(0.12)                                  # fast polling: only the cheap red-bar check runs every cycle
+            if time.time() - last < 1.5 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
                 continue
             img = shot(win)
             f = hp_fraction(img)
-            if f is None or f <= DEAD_HP or not hud_present(img):
+            if f is None or f <= DEAD_HP:
+                continue
+            if f < pct and not hud_present(img):              # the (slower) HUD check only when HP is low
                 continue
             if f >= pct:
                 fails = 0
