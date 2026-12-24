@@ -29,6 +29,21 @@ CODE_DIR = os.path.join(BASE, "code") if FROZEN else BASE   # inside the .exe th
 os.makedirs(CODE_DIR, exist_ok=True)
 os.chdir(BASE)
 sys.path.insert(0, CODE_DIR)
+if FROZEN:
+    # Inside the .exe an old built-in copy of a program file can win over the downloaded one in ./code.
+    # Put the normal folder search first so the downloaded files are always the ones that run.
+    try:
+        import importlib.machinery as _im
+        if _im.PathFinder in sys.meta_path:
+            sys.meta_path.remove(_im.PathFinder)
+        _pos = len(sys.meta_path)
+        for _i, _f in enumerate(sys.meta_path):
+            if "Frozen" in getattr(_f, "__name__", type(_f).__name__) or "Pyi" in type(_f).__name__:
+                _pos = _i
+                break
+        sys.meta_path.insert(_pos, _im.PathFinder)
+    except Exception:
+        pass
 
 import pyautogui  # noqa: E402
 
