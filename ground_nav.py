@@ -120,10 +120,29 @@ def learn(win):
     return rows
 
 
+def _fetch_row(n):
+    """Row picture missing on this computer (update not finished): download it straight from GitHub."""
+    try:
+        import urllib.request
+        url = "https://raw.githubusercontent.com/tkdlel2/solauto/main/ground_rows/row_%02d.png" % n
+        data = urllib.request.urlopen(url, timeout=15).read()
+        if data[:4] != b"\x89PNG":
+            return False
+        os.makedirs(DIR, exist_ok=True)
+        with open(os.path.join(DIR, "row_%02d.png" % n), "wb") as f:
+            f.write(data)
+        log("ground row %d picture downloaded" % n)
+        return True
+    except Exception as e:
+        log("ground row %d download failed: %r" % (n, e))
+        return False
+
+
 def _tpl(n):
     p = os.path.join(DIR, "row_%02d.png" % n)
     if not os.path.exists(p):
-        return None
+        if not _fetch_row(n):
+            return None
     return cv2.imread(p, cv2.IMREAD_GRAYSCALE)
 
 
