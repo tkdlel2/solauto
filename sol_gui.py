@@ -294,6 +294,8 @@ class App:
         topbar.pack(fill="x", before=self.nb)
         tk.Button(topbar, text="▼ 작게 보기 (눌러서 작은 버튼 창으로)", font=("맑은 고딕", 13, "bold"), bg="#455a64", fg="white",
                   height=2, command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
+        tk.Button(topbar, text="📋 로그 복사", font=("맑은 고딕", 13, "bold"), bg="#ef6c00", fg="white",
+                  height=2, command=self.copy_log).pack(side="left", padx=4, pady=3)
         main = ttk.Frame(self.nb)
         self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
@@ -448,6 +450,37 @@ class App:
             pass
         self.root.after(300000, self.idle_update)
 
+    def copy_log(self):
+        """Copy the log of the tab that is in front (or the hunting log from the small bar) to the clipboard."""
+        try:
+            def texts(w, out):
+                if isinstance(w, tk.Text):
+                    out.append(w)
+                for c in w.winfo_children():
+                    texts(c, out)
+            boxes = []
+            if self.mini is not None and self.mini.winfo_exists() and self.mini.winfo_viewable():
+                boxes = [self.tlog_h]
+            else:
+                texts(self.nb.nametowidget(self.nb.select()), boxes)
+            parts = []
+            for b in boxes:
+                t = b.get("1.0", "end").strip()
+                if t:
+                    parts.append(t)
+            txt = "\n".join(parts)
+            lines = txt.splitlines()
+            txt = "\n".join(lines[-400:])
+            if not txt:
+                self.status.set("복사할 로그가 없어요")
+                return
+            self.root.clipboard_clear()
+            self.root.clipboard_append(txt)
+            self.root.update()
+            self.status.set("로그 %d줄을 복사했어요 - 붙여넣기(Ctrl+V) 하세요" % len(txt.splitlines()))
+        except Exception as e:
+            self.status.set("로그 복사 실패: %s" % e)
+
     def go_mini(self):
         """Hide the big window and show a small always-on-top bar: start / start here / stop / status / back to big."""
         try:
@@ -474,6 +507,8 @@ class App:
                               command=cmd).grid(row=k // 3, column=k % 3, padx=3, pady=3, sticky="nsew")
                 tk.Label(m, textvariable=self.status, font=("맑은 고딕", 11, "bold"), anchor="w", justify="left",
                          wraplength=520).pack(fill="x", padx=10, pady=(0, 6))
+                tk.Button(m, text="📋 로그 복사", font=("맑은 고딕", 11, "bold"), bg="#ef6c00", fg="white",
+                          command=self.copy_log).pack(fill="x", padx=9, pady=(0, 8))
                 m.protocol("WM_DELETE_WINDOW", self.go_big)
                 self.mini = m
             self.mini.geometry("+%d+%d" % (x, y))
