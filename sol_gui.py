@@ -251,6 +251,8 @@ class App:
         self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
         _rg = [x for x in str(s.get("return_grounds", "28, 29, 31")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
+        self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
+        self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
         self.v_sub_ground = tk.StringVar(value=str(s.get("sub_ground", "50")))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
@@ -645,9 +647,15 @@ class App:
         ttk.Button(ph, text="저장", command=self.save).pack(anchor="w", padx=14, pady=(4, 8), ipadx=24, ipady=6)
         hb = ttk.LabelFrame(ph, text="  수집 없이 '사냥 + 분해'만 하기 (죽음 대비 포함)  ")
         hb.pack(fill="x", padx=14, pady=(6, 4))
-        ttk.Label(hb, text="위의 '귀환 뒤 돌아갈 사냥터 번호' 중 하나로 가서 자동 사냥(Y)을 켜 두고, 가방이 무거워지거나 몇 분마다 분해만 합니다.\n"
+        ttk.Label(hb, text="위의 '귀환 뒤 돌아갈 사냥터 번호' 중 하나로 가서 자동 사냥(Y)을 켜 두고, 가방이 무거워지거나 정해 둔 간격(최소~최대 분)마다 분해만 합니다.\n"
                            "HP가 줄면 귀환(F5), 죽으면 부활·복구·상점 구매, 두 번째 캐릭터 대기/사망 처리도 함께 돌아갑니다.",
                   font=("Malgun Gothic", 10), foreground="#333", justify="left", wraplength=700).pack(anchor="w", padx=8, pady=4)
+        hi_ = ttk.Frame(hb); hi_.pack(anchor="w", padx=8, pady=(2, 0))
+        ttk.Label(hi_, text="분해 간격 (가방이 가벼워도):  최소", font=("Malgun Gothic", 10)).pack(side="left")
+        ttk.Entry(hi_, textvariable=self.v_hunt_lo, width=4, justify="center").pack(side="left", padx=4)
+        ttk.Label(hi_, text="분  ~  최대", font=("Malgun Gothic", 10)).pack(side="left")
+        ttk.Entry(hi_, textvariable=self.v_hunt_hi, width=4, justify="center").pack(side="left", padx=4)
+        ttk.Label(hi_, text="분 사이에서 매번 랜덤  (가방 49% 넘으면 바로 분해)", font=("Malgun Gothic", 10)).pack(side="left")
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
@@ -961,7 +969,7 @@ class App:
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
-                           "return_grounds": self.v_ret_grounds.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -986,6 +994,13 @@ class App:
         except ValueError:
             cfg["heal_pct"], cfg["heal_presses"] = 70, 3
         cfg["return_grounds"] = [int(x) for x in self.v_ret_grounds.get().replace("번", " ").replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60]
+        try:
+            a = float(self.v_hunt_lo.get().replace(",", "."))
+            b = float(self.v_hunt_hi.get().replace(",", "."))
+        except ValueError:
+            a, b = 3.0, 5.0
+        a = max(0.5, a)
+        cfg["hunt_min_min"], cfg["hunt_min_max"] = a, max(a, b)
         sgv = self.v_sub_ground.get().replace("번", " ").strip()
         cfg["sub_ground"] = int(sgv) if sgv.isdigit() and 1 <= int(sgv) <= 60 else 50
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())

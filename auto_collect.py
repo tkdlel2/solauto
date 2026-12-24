@@ -631,12 +631,14 @@ def hunt_only(cfg):
     if not gs:
         log("hunt only: no ground number was entered in the return-ground boxes -> stopped")
         return "fail"
-    interval = max(1, int(cfg.get("hunt_round_min", 3))) * 60
+    lo_m = float(cfg.get("hunt_min_min", 3))
+    hi_m = max(lo_m, float(cfg.get("hunt_min_max", 5)))
+    interval = random.uniform(lo_m, hi_m) * 60
     fcfg = dict(cfg)
     fcfg["enhance"] = False
     fcfg["dismantle"] = True
     fcfg["dismantle_leftovers"] = True
-    log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %d min ===" % (gs, interval // 60))
+    log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
     try:
         g = random.choice(gs)
         while not GN.goto(win, g):
@@ -667,6 +669,7 @@ def hunt_only(cfg):
                 if RR.run_round(win, fcfg) == "stop":
                     return "stop"
                 last_round = time.time()
+                interval = random.uniform(lo_m, hi_m) * 60
                 close_windows(win)
     finally:
         stop.set()
