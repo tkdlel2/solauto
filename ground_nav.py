@@ -35,6 +35,13 @@ def log(t):
 
 def _wheel(win, notches):
     """notches > 0 : list moves down (to higher numbers)."""
+    try:
+        from auto_collect import hud_present
+        if hud_present(shot(win)):                        # field HUD visible = the full-screen map is not open: a wheel would zoom the camera
+            log("world map is not open -> not scrolling")
+            return
+    except Exception:
+        pass
     pyautogui.moveTo(win.left + int(win.width * (160 / NORM_W)), win.top + int(win.height * (450 / NORM_H)))
     pyautogui.scroll(-notches * WHEEL)
     time.sleep(0.9)

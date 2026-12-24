@@ -109,11 +109,16 @@ def close_bag(win):
 
 
 def _wheel(win, n, up):
+    """Only scrolls while the bag is really open: a mouse wheel on the field screen zooms the game camera."""
+    if not bag_is_open(shot(win)):
+        log("bag is not open -> not scrolling (it would zoom the camera)")
+        return False
     x = win.left + int(1060 * win.width / 1267)
     y = win.top + int(350 * win.height / 722)
     pyautogui.moveTo(x, y)
     pyautogui.scroll(120 * n if up else -120 * n)
     time.sleep(0.6)
+    return True
 
 
 def use_one(win, cx, cy):
