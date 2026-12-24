@@ -402,7 +402,7 @@ def run_round(win, cfg):
         import importlib
         import open_boxes as OB
         importlib.reload(OB)
-        if cfg.get("open_boxes", True):
+        if cfg.get("open_boxes", True) and not cfg.get("reopen_after"):     # reopen_after: dismantle FIRST, open afterwards
             n = OB.run(win)
             H.log("unidentified equipment opened: %d" % n)
             if getattr(OB, "LEFT_OVER", False) and cfg.get("dismantle", True):
