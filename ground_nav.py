@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import time
 import cv2
 import numpy as np
@@ -127,6 +128,7 @@ def _fetch_row(n):
         url = "https://raw.githubusercontent.com/tkdlel2/solauto/main/ground_rows/row_%02d.png" % n
         data = urllib.request.urlopen(url, timeout=15).read()
         if data[:4] != b"\x89PNG":
+            log("ground row %d download: not a picture (first bytes %r)" % (n, data[:30]))
             return False
         os.makedirs(DIR, exist_ok=True)
         with open(os.path.join(DIR, "row_%02d.png" % n), "wb") as f:
@@ -138,9 +140,21 @@ def _fetch_row(n):
         return False
 
 
+def _candidates(n):
+    out = [os.path.join(DIR, "row_%02d.png" % n)]
+    for base in (os.getcwd(), os.path.dirname(sys.executable)):
+        out.append(os.path.join(base, "code", "ground_rows", "row_%02d.png" % n))
+        out.append(os.path.join(base, "ground_rows", "row_%02d.png" % n))
+    return out
+
+
 def _tpl(n):
     p = os.path.join(DIR, "row_%02d.png" % n)
     if not os.path.exists(p):
+        for c in _candidates(n):
+            if os.path.exists(c):
+                return cv2.imread(c, cv2.IMREAD_GRAYSCALE)
+        log("ground row %d: picture not found. module=%s dir=%s exists=%s" % (n, os.path.abspath(__file__), DIR, os.path.isdir(DIR)))
         if not _fetch_row(n):
             return None
     return cv2.imread(p, cv2.IMREAD_GRAYSCALE)

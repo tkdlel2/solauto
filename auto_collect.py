@@ -641,6 +641,13 @@ def hunt_only(cfg):
     fcfg["dismantle"] = True
     fcfg["dismantle_leftovers"] = True
     fcfg["reopen_after"] = True          # multi-dismantle -> open unidentified white/green equipment -> dismantle once more
+    try:
+        import ground_nav as _gn
+        _d = getattr(_gn, "DIR", "?")
+        log("diag: ground_nav=%s rows=%s files=%s" % (getattr(_gn, "__file__", "?"), _d,
+                                                    len(os.listdir(_d)) if os.path.isdir(_d) else "no folder"))
+    except Exception as _e:
+        log("diag failed: %r" % (_e,))
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
     try:
         g = random.choice(gs)
