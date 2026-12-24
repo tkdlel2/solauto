@@ -7,6 +7,7 @@ import numpy as np
 import pyautogui
 import keyfocus  # noqa: F401
 from bot import find_game_window, focus_game
+pyautogui.FAILSAFE = False      # bot.py turns the corner-stop on again when it is (re)loaded: a mouse in the corner must not kill the job
 from fav_cleanup import shot, click_n
 import helpdesk as H
 import ground_nav as GN
@@ -750,12 +751,19 @@ def hunt_only(cfg):
             autohunt.start(win, log)
         last_round = time.time()
         while True:
-            v = watch(win, 120, g)
-            if v == "returned":
-                g = after_return(win, cfg) or random.choice(gs)
-                if GN.goto(win, g):
-                    autohunt.start(win, log)
-                last_round = time.time()
+            try:
+                v = watch(win, 120, g)
+                if v == "returned":
+                    g = after_return(win, cfg) or random.choice(gs)
+                    if GN.goto(win, g):
+                        autohunt.start(win, log)
+                    last_round = time.time()
+                    continue
+            except Exception as e:                    # one failed step must not end the whole hunting job
+                import traceback
+                log("hunt only: error %r -> continuing in 5 s | %s" % (e, traceback.format_exc().strip().splitlines()[-3:]))
+                RETURNED.clear()
+                sleep_checked(5)
                 continue
             if v == "dead":
                 log("hunt only: dead -> the death screen handler takes over")
