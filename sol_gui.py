@@ -82,7 +82,7 @@ _install_stop_hooks()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "4"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "5"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -693,8 +693,8 @@ class App:
             with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
         except Exception:
-            self.ulog("boot: nothing to continue (the last job was stopped by the user or none)")
-            return
+            d = {"hunt": "run"}                           # stopped by the user (or no record): start the normal hunt anyway
+            self.ulog("boot: no running job recorded -> starting the normal hunt after the game window appears")
         self._boot_try = 0
         self.status.set("부팅 후 자동 실행 - 게임 창을 기다리는 중...")
         self._boot_wait(d.get("hunt") or "run")
