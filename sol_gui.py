@@ -82,7 +82,7 @@ _install_stop_hooks()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "1"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "2"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -395,6 +395,7 @@ class App:
             self.root.after(3000, self.maybe_resume)
             self.t0 = time.time()
             self.root.after(300000, self.idle_update)
+            self.root.after(3000, self.idle_untop)
 
     def ensure_numbered_exe(self):
         """The .exe is started under a number name (default 3679.exe) so it is easy to find. A copy with that name is made next to
@@ -450,6 +451,22 @@ class App:
         except Exception:
             pass
         self.root.after(300000, self.idle_update)
+
+    def idle_untop(self):
+        """While nothing runs (stopped): keep the game window and this program's windows from staying 'always on top'."""
+        try:
+            if not self.running and not self.test_busy:
+                import keyfocus
+                keyfocus.release_topmost()
+                for w in (self.root, self.mini):
+                    try:
+                        if w is not None and w.winfo_exists():
+                            w.attributes("-topmost", False)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        self.root.after(3000, self.idle_untop)
 
     def copy_log(self):
         """Copy the log of the tab that is in front (or the hunting log from the small bar) to the clipboard."""
