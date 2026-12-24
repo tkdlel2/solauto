@@ -945,6 +945,11 @@ class App:
 
     def stop_now(self):
         """The stop buttons: the same as the Delete key."""
+        try:
+            import keyfocus
+            keyfocus.release_topmost()
+        except Exception:
+            pass
         if self.running:
             self._user_stop = True
             self._rehunt = None
@@ -1053,6 +1058,11 @@ class App:
             self.root.after(0, self._test_done)
 
     def _test_done(self):
+        try:
+            import keyfocus
+            keyfocus.release_topmost()
+        except Exception:
+            pass
         self.test_busy = False
         self.running = False
         self.hunt_mode = None
@@ -1239,6 +1249,11 @@ class App:
         self.thread.start()
 
     def finish(self):
+        try:
+            import keyfocus
+            keyfocus.release_topmost()
+        except Exception:
+            pass
         self.running = False
         self.btn.config(text="시작", bg="#2e7d32", state="normal")
         self.status.set("멈춤")
@@ -1345,6 +1360,11 @@ class App:
                     STOP_FLAG.set()
                     self.stop_event.set()
                     self.set_status("Delete 키 눌림 - 멈추는 중...")
+                    try:
+                        import keyfocus
+                        keyfocus.release_topmost()
+                    except Exception:
+                        pass
                 was_down = down
                 ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
                 if ins and not was_ins and not self.running and not self.test_busy:

@@ -52,3 +52,19 @@ if not getattr(pyautogui, "_solauto_keyfocus", False):
 
     pyautogui.press = press
     pyautogui._solauto_keyfocus = True
+
+
+def release_topmost():
+    """Stop / job end: the game window must not stay 'always on top' (other work is blocked otherwise). Clears the topmost flag
+    of the game window and lets the control window come forward."""
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        import pygetwindow as gw
+        for w in gw.getAllWindows():
+            if w.title.strip().startswith("SOL: enchant"):
+                hwnd = int(w._hWnd)
+                # HWND_NOTOPMOST = -2 ; SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE = 0x0001|0x0002|0x0010
+                u.SetWindowPos(hwnd, ctypes.c_void_p(-2), 0, 0, 0, 0, 0x0013)
+    except Exception:
+        pass
