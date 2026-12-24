@@ -82,7 +82,7 @@ _install_stop_hooks()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "2"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "3"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -451,6 +451,20 @@ class App:
         except Exception:
             pass
         self.root.after(300000, self.idle_update)
+
+    def learn_main_now(self):
+        """The character that is in front right now becomes the MAIN character (the program switches back to it)."""
+        try:
+            import revive
+            from bot import find_game_window
+            w = find_game_window()
+            if w is None:
+                self.status.set("게임 창을 못 찾았어요")
+                return
+            revive.learn_main(w, lambda t: self.ulog(t), force=True)
+            self.status.set("지금 앞에 있는 캐릭터를 메인으로 기억했어요")
+        except Exception as e:
+            self.status.set("메인 캐릭터 기억 실패: %s" % e)
 
     def idle_untop(self):
         """While nothing runs (stopped): keep the game window and this program's windows from staying 'always on top'."""
@@ -856,6 +870,7 @@ class App:
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
+        ttk.Button(hr, text="★ 지금 캐릭터를 메인으로 기억", command=self.learn_main_now).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         ttk.Button(hr, text="▶ 여기서 수집 (비각인/각인)", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
         ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")

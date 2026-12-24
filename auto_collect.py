@@ -191,6 +191,11 @@ def companion_recover(win, cfg):
     else:
         log("other character: could not walk to ground %d" % g)
     revive.switch_character(win, log)         # back to the original character
+    try:
+        time.sleep(2.0)
+        revive.ensure_main(win, log, hud_present)
+    except Exception as e:
+        log("main character check failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return True
 
@@ -223,6 +228,14 @@ def watch(win, seconds, label):
                 return "dead"
         except Exception as e:
             log("death handling failed: %s" % e)
+        try:
+            import revive
+            if time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
+                AH["main_next"] = time.time() + 45
+                revive.ensure_main(win, log, hud_present)
+                img = shot(win)
+        except Exception as e:
+            log("main character check failed: %s" % e)
         try:
             import revive
             if hud_present(img) and revive.companion_dead(img):
@@ -712,6 +725,12 @@ def hunt_only(cfg):
     if win is None:
         log("game window not found")
         return "fail"
+    try:
+        import revive
+        revive.learn_main(win, log)          # first time only: remember how the MAIN character looks
+        revive.ensure_main(win, log, hud_present)
+    except Exception as e:
+        log("main character check failed: %s" % e)
     if cfg.get("heal_on", True):
         threading.Thread(target=heal_guard, args=(win, cfg, stop), daemon=True).start()
     gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
@@ -798,6 +817,11 @@ def main(mode="hp", arg=None, cfg=None):
         log("game window not found")
         return
     focus_game(win)
+    try:
+        import revive
+        revive.learn_main(win, log)
+    except Exception as e:
+        log('main character learn failed: %s' % e)
     win = find_game_window() or win
     if mode == "hp":
         for _ in range(5):
