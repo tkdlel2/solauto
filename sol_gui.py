@@ -253,7 +253,9 @@ class App:
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
-        self.v_sub_ground = tk.StringVar(value=str(s.get("sub_ground", "50")))
+        _sg = [x for x in str(s.get("sub_ground", "46")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
+        self.v_sub_slots = [tk.StringVar(value=(_sg[i] if i < len(_sg) else "")) for i in range(3)]
+        self.v_sub_ground = tk.StringVar(value=", ".join(_sg))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
         self._deadline_override = None
@@ -642,8 +644,11 @@ class App:
             ttk.Entry(rrow, textvariable=var, width=4, font=BIGH, justify="center").pack(side="left")
         ttk.Label(rg, text="번호만 적으세요 (빈 칸은 쓰지 않아요). 적힌 번호 중 하나를 랜덤으로 골라 이동합니다.", font=("Malgun Gothic", 9), foreground="#555").pack(anchor="w")
         sg = ttk.Frame(ph); sg.pack(anchor="w", padx=14, pady=6)
-        ttk.Label(sg, text="두 번째 캐릭터(전환 버튼의 캐릭터)가 죽었다 살아난 뒤 갈 사냥터 번호 (1~60, 월드맵 목록 번호):", font=BIGH).pack(anchor="w")
-        ttk.Entry(sg, textvariable=self.v_sub_ground, width=8, font=BIGH).pack(anchor="w", pady=2)
+        ttk.Label(sg, text="두 번째 캐릭터(전환 버튼의 캐릭터)가 죽었다 살아난 뒤 갈 사냥터 번호 (1~60, 이 중 하나를 랜덤으로 고름):", font=BIGH).pack(anchor="w")
+        srow = ttk.Frame(sg); srow.pack(anchor="w", pady=2)
+        for i, var in enumerate(self.v_sub_slots):
+            ttk.Label(srow, text="%d번째" % (i + 1), font=BIGH).pack(side="left", padx=(0 if i == 0 else 10, 2))
+            ttk.Entry(srow, textvariable=var, width=4, font=BIGH, justify="center").pack(side="left")
         ttk.Button(ph, text="저장", command=self.save).pack(anchor="w", padx=14, pady=(4, 8), ipadx=24, ipady=6)
         hb = ttk.LabelFrame(ph, text="  수집 없이 '사냥 + 분해'만 하기 (죽음 대비 포함)  ")
         hb.pack(fill="x", padx=14, pady=(6, 4))
@@ -961,6 +966,12 @@ class App:
             if t and 1 <= int(t) <= 60 and t not in nums:
                 nums.append(str(int(t)))
         self.v_ret_grounds.set(", ".join(nums))
+        subs = []
+        for v in self.v_sub_slots:
+            t = "".join(ch for ch in v.get() if ch.isdigit())
+            if t and 1 <= int(t) <= 60 and str(int(t)) not in subs:
+                subs.append(str(int(t)))
+        self.v_sub_ground.set(", ".join(subs))
         lo, hi = self.numbers()
         try:
             with open(UI_SETTINGS, "w", encoding="utf-8") as f:
@@ -1001,8 +1012,7 @@ class App:
             a, b = 3.0, 5.0
         a = max(0.5, a)
         cfg["hunt_min_min"], cfg["hunt_min_max"] = a, max(a, b)
-        sgv = self.v_sub_ground.get().replace("번", " ").strip()
-        cfg["sub_ground"] = int(sgv) if sgv.isdigit() and 1 <= int(sgv) <= 60 else 50
+        cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [46]
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)
