@@ -276,6 +276,9 @@ class App:
         self.test_busy = False
         self._deadline_override = None
         self.restart_n = 0
+        self.hunt_mode = None                      # "run" / "here" while a hunt-only job runs
+        self._user_stop = False                    # the user pressed stop / Delete
+        self._rehunt = None                        # an update replaced job code: restart the job with this mode
         self.resume = self.read_resume()
         self.pos = s.get("pos", "")
         self.running = False
@@ -413,7 +416,23 @@ class App:
         try:
             if time.time() - self.t0 > 600:
                 self.restart_n = 0                      # the last restart worked: allow the next update to restart again
-            if self.v_auto.get() and not self.running and not self.test_busy:
+            hm = getattr(self, "hunt_mode", None)
+            if self.v_auto.get() and self.running and hm and not self._user_stop and not self._rehunt:
+                # a hunt-only job is running: update anyway, then restart the program (or only the job) and continue it
+                self.last_done = []
+                if self.auto_update() == "restart":
+                    self.status.set("업데이트돼서 다시 켜고 사냥을 이어 갑니다...")
+                    STOP_FLAG.set()
+                    self.stop_event.set()
+                    if self.restart_app(resume_loop=False, hunt=hm):
+                        return
+                elif any(f.endswith(".py") or "/" in f for f in self.last_done):
+                    self.ulog("auto update: job code changed -> restarting the hunting job")
+                    self._rehunt = hm
+                    self.status.set("업데이트돼서 사냥 작업을 다시 시작합니다...")
+                    STOP_FLAG.set()
+                    self.stop_event.set()
+            elif self.v_auto.get() and not self.running and not self.test_busy:
                 if self.ensure_numbered_exe():
                     return
                 if self.auto_update() == "restart":
@@ -484,6 +503,10 @@ class App:
 
     def maybe_resume(self):
         d, self.resume = self.resume, None
+        if d and d.get("hunt") and not self.running:
+            self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
+            self.run_test(self.tlog_h, self._job_hunt, d.get("hunt"))
+            return
         if d and d.get("loop") and not self.running:
             self._deadline_override = d.get("deadline")
             self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
@@ -508,6 +531,7 @@ class App:
         if not changed:
             return None
         done, bad = url_apply(url, changed)
+        self.last_done = list(done)
         self.ulog("auto update: %d file(s) updated%s" % (len(done), (" / failed: " + ", ".join(bad)) if bad else ""))
         self.set_status("자동 업데이트 완료: %d개%s" % (len(done), (" / 실패 %d개" % len(bad)) if bad else ""))
         if "sol_gui.py" in done:
@@ -554,11 +578,11 @@ class App:
             self.root.after(0, fin)
         threading.Thread(target=work, daemon=True).start()
 
-    def restart_app(self, resume_loop=False, deadline=None, exe=None):
+    def restart_app(self, resume_loop=False, deadline=None, exe=None, hunt=None):
         """Start a fresh copy of this program, then close this one."""
         try:
             with open(RESUME_FILE, "w", encoding="utf-8") as f:
-                json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "n": self.restart_n + 1}, f)
+                json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "hunt": hunt, "n": self.restart_n + 1}, f)
             env = dict(os.environ)
             env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"      # the new copy must unpack itself (not reuse this one's temp folder)
             env.pop("_MEIPASS2", None)
@@ -817,12 +841,15 @@ class App:
         A = sys.modules.get("auto_collect")
         A = _il.reload(A) if A else _il.import_module("auto_collect")
         c = self.make_cfg()
+        self.hunt_mode = mode
         c["start_here"] = (mode == "here")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
 
     def stop_now(self):
         """The stop buttons: the same as the Delete key."""
         if self.running:
+            self._user_stop = True
+            self._rehunt = None
             STOP_FLAG.set()
             self.stop_event.set()
             self.status.set("멈추는 중...")
@@ -901,6 +928,8 @@ class App:
             self.status.set("다른 작업이 돌고 있어요. 끝난 뒤에 눌러 주세요")
             return
         self.test_busy = True
+        self._user_stop = False
+        self.hunt_mode = None
         self.running = True                                 # lets the Delete key stop test jobs too
         self.stop_event.clear()
         STOP_FLAG.clear()
@@ -928,8 +957,12 @@ class App:
     def _test_done(self):
         self.test_busy = False
         self.running = False
+        self.hunt_mode = None
         self.btn.config(state="normal")
         self.status.set("시험 작업이 끝났어요")
+        rh, self._rehunt = self._rehunt, None
+        if rh and not self._user_stop:
+            self.root.after(2500, lambda: self.run_test(self.tlog_h, self._job_hunt, rh))
 
     def _job_fav(self, dry):
         reload_all()
@@ -1209,6 +1242,8 @@ class App:
             try:
                 down = bool(get_state(0x2E) & 0x8000)         # VK_DELETE
                 if down and not was_down and self.running:
+                    self._user_stop = True
+                    self._rehunt = None
                     STOP_FLAG.set()
                     self.stop_event.set()
                     self.set_status("Delete 키 눌림 - 멈추는 중...")
