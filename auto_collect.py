@@ -46,7 +46,23 @@ def save_state(s):
 def hp_fraction(img):
     """Share of the HP bar that is red (None when the bar cannot be seen, e.g. a full screen window is open)."""
     x0, y0, x1, y1 = HP_BAR
-    band = img[y0:y1, x0:x1].astype(np.int16)
+    return hp_fraction_band(img[y0:y1, x0:x1])
+
+
+def hp_fast(win):
+    """Same result as hp_fraction(shot(win)) but only the small HP bar area is captured (about 10x faster)."""
+    x0, y0, x1, y1 = HP_BAR
+    sx, sy = win.width / 1267.0, win.height / 722.0
+    im = pyautogui.screenshot(region=(int(win.left + x0 * sx), int(win.top + y0 * sy),
+                                      max(4, int((x1 - x0) * sx)), max(2, int((y1 - y0) * sy))))
+    band = cv2.cvtColor(np.array(im), cv2.COLOR_RGB2BGR)
+    band = cv2.resize(band, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
+    return hp_fraction_band(band)
+
+
+def hp_fraction_band(band):
+    x0, y0, x1, y1 = HP_BAR
+    band = band.astype(np.int16)
     b, g, r = band[:, :, 0], band[:, :, 1], band[:, :, 2]
     red = ((r > 140) & (g < 95) & (b < 95) & (r - g > 70)).mean(axis=0)     # per column: share of red pixels
     cols = red > 0.5
@@ -535,12 +551,13 @@ def heal_guard(win, cfg, stop):
             time.sleep(0.12)                                  # fast polling: only the cheap red-bar check runs every cycle
             if time.time() - last < 1.5 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
                 continue
-            img = shot(win)
-            f = hp_fraction(img)
+            f = hp_fast(win)                                  # small capture of the HP bar only
             if f is None or f <= DEAD_HP:
                 continue
-            if f < pct and not hud_present(img):              # the (slower) HUD check only when HP is low
-                continue
+            if f < pct:
+                img = shot(win)                               # HP is low: full picture, the HUD must be visible
+                if not hud_present(img):
+                    continue
             if f >= pct:
                 fails = 0
                 if hunt_off:                                  # HP is fine again but the return never started: hunt again
