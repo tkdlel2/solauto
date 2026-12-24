@@ -306,6 +306,19 @@ def nine_range(win):
         return None
 
 
+def hunting_by_nine(win, tries=5, gap=12):
+    """True when the Nine changes within ~1 minute (the character is hunting). Presses nothing."""
+    first = nine_range(win)
+    if first is None:
+        return False
+    for _ in range(tries):
+        sleep_checked(gap)
+        cur = nine_range(win)
+        if cur is not None and cur != first:
+            return True
+    return False
+
+
 def farm_settings(cfg):
     """(grounds, low, target) from the GUI settings (cfg) with the module defaults as fallback."""
     gs = []
@@ -655,12 +668,20 @@ def hunt_only(cfg):
         g = random.choice(gs)
         if cfg.get("start_here"):
             log("hunt only: starting right here (no walking first)")
+            if hunting_by_nine(win):
+                log("hunt only: the Nine is changing -> auto hunting already runs, Y is not pressed")
+                skip_y = True
+            else:
+                log("hunt only: the Nine does not change -> checking auto hunting with Y")
+                skip_y = False
         else:
+            skip_y = False
             while not GN.goto(win, g):
                 log("hunt only: could not go to ground %d -> retrying in 30 s" % g)
                 sleep_checked(30)
                 g = random.choice(gs)
-        autohunt.start(win, log)
+        if not skip_y:
+            autohunt.start(win, log)
         last_round = time.time()
         while True:
             v = watch(win, 120, g)
