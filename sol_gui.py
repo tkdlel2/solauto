@@ -253,7 +253,7 @@ class App:
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
-        _sg = [x for x in str(s.get("sub_ground", "46")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
+        _sg = [x for x in str(s.get("sub_ground", "39")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
         self.v_sub_slots = [tk.StringVar(value=(_sg[i] if i < len(_sg) else "")) for i in range(3)]
         self.v_sub_ground = tk.StringVar(value=", ".join(_sg))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
@@ -1012,7 +1012,7 @@ class App:
             a, b = 3.0, 5.0
         a = max(0.5, a)
         cfg["hunt_min_min"], cfg["hunt_min_max"] = a, max(a, b)
-        cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [46]
+        cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [39]
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
         cfg["enhance"] = bool(collect)
