@@ -46,6 +46,7 @@ if FROZEN:
         pass
 
 import pyautogui  # noqa: E402
+import cvfix  # noqa: E402,F401  (OpenCV picture files in folders with non-English names)
 
 pyautogui.FAILSAFE = False
 
