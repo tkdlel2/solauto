@@ -19,6 +19,41 @@ def find_game_window():
     return wins[0]
 
 
+_ALIGN_FILE = "game_size.json"
+
+
+def align_game(win):
+    """While the program works: game window to the top-left corner at its usual size (the first size seen is remembered)."""
+    import json as _j
+    try:
+        if getattr(win, "isMinimized", False) or win.left < -1000 or win.width < 400 or win.height < 300:
+            return False
+        try:
+            with open(_ALIGN_FILE, "r", encoding="utf-8") as f:
+                d = _j.load(f)
+            w, h = int(d["w"]), int(d["h"])
+        except Exception:
+            w, h = int(win.width), int(win.height)
+            try:
+                with open(_ALIGN_FILE, "w", encoding="utf-8") as f:
+                    _j.dump({"w": w, "h": h}, f)
+            except Exception:
+                pass
+        moved = False
+        if abs(win.width - w) > 4 or abs(win.height - h) > 4:
+            win.resizeTo(w, h)
+            moved = True
+        if abs(win.left) > 2 or abs(win.top) > 2:
+            win.moveTo(0, 0)
+            moved = True
+        if moved:
+            import time as _t
+            _t.sleep(0.6)
+        return moved
+    except Exception:
+        return False
+
+
 def focus_game(win):
     """Bring the game window to the front (restore if minimized) so clicks and keys reach it."""
     import time as _t
@@ -33,6 +68,7 @@ def focus_game(win):
     except Exception:
         pass
     _t.sleep(0.4)
+    align_game(win)
     try:   # fallback: a click on the title bar always brings it forward (safe spot)
         pyautogui.click(win.left + win.width // 2, win.top + 10)
     except Exception:

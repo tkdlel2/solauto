@@ -241,6 +241,14 @@ def watch(win, seconds, label):
         except Exception as e:
             log("death handling failed: %s" % e)
         try:
+            if time.time() >= AH.get("align_next", 0):                # keep the game window top-left at its usual size
+                AH["align_next"] = time.time() + 30
+                import bot as _bot
+                if _bot.align_game(win):
+                    img = shot(win)
+        except Exception as e:
+            log("window align failed: %s" % e)
+        try:
             import revive
             if time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
                 AH["main_next"] = time.time() + 45
