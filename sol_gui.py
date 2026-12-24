@@ -82,10 +82,38 @@ _install_stop_hooks()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "3"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "4"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
+LAST_JOB_FILE = os.path.join(BASE, "last_job.json")          # what was running (removed when the user pressed stop)
+NO_AUTOSTART_FILE = os.path.join(BASE, "no_autostart.txt")   # exists = Windows start-up launch switched off
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def set_autostart(on):
+    """Windows start-up entry (current user, no admin needed): the program starts by itself after a reboot."""
+    try:
+        import winreg
+        k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE)
+        if on:
+            winreg.SetValueEx(k, "SolAuto", 0, winreg.REG_SZ, '"%s" --boot' % sys.executable)
+        else:
+            try:
+                winreg.DeleteValue(k, "SolAuto")
+            except FileNotFoundError:
+                pass
+        winreg.CloseKey(k)
+        return True
+    except Exception:
+        return False
+
+
+def forget_last_job():
+    try:
+        os.remove(LAST_JOB_FILE)
+    except Exception:
+        pass
 
 
 def load_cfg():
@@ -297,6 +325,9 @@ class App:
                   height=2, command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
         tk.Button(topbar, text="📋 로그 복사", font=("맑은 고딕", 13, "bold"), bg="#ef6c00", fg="white",
                   height=2, command=self.copy_log).pack(side="left", padx=4, pady=3)
+        self.v_boot = tk.BooleanVar(value=not os.path.exists(NO_AUTOSTART_FILE))
+        tk.Checkbutton(topbar, text="윈도우 켜질 때\n자동 실행", variable=self.v_boot, command=self.toggle_boot,
+                       font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
         main = ttk.Frame(self.nb)
         self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
@@ -393,6 +424,8 @@ class App:
             self.root.after(500, self.do_update)
             self.root.after(2500, self.ensure_numbered_exe)
             self.root.after(3000, self.maybe_resume)
+            self.root.after(4000, self.boot_start)
+            threading.Thread(target=lambda: set_autostart(not os.path.exists(NO_AUTOSTART_FILE)), daemon=True).start()
             self.t0 = time.time()
             self.root.after(300000, self.idle_update)
             self.root.after(3000, self.idle_untop)
@@ -638,6 +671,59 @@ class App:
             self._deadline_override = d.get("deadline")
             self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
             self.start(loop=True)
+
+    def toggle_boot(self):
+        on = bool(self.v_boot.get())
+        try:
+            if on:
+                if os.path.exists(NO_AUTOSTART_FILE):
+                    os.remove(NO_AUTOSTART_FILE)
+            else:
+                open(NO_AUTOSTART_FILE, "w").write("off")
+        except Exception:
+            pass
+        ok = set_autostart(on) if FROZEN else True
+        self.status.set(("윈도우 켜질 때 자동 실행: 켬" if on else "윈도우 켜질 때 자동 실행: 끔") + ("" if ok else " (설정 실패)"))
+
+    def boot_start(self):
+        """Started by Windows after a reboot (--boot): wait for the game window, then continue the last hunting job."""
+        if "--boot" not in sys.argv or self.resume or self.running:
+            return
+        try:
+            with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            self.ulog("boot: nothing to continue (the last job was stopped by the user or none)")
+            return
+        self._boot_try = 0
+        self.status.set("부팅 후 자동 실행 - 게임 창을 기다리는 중...")
+        self._boot_wait(d.get("hunt") or "run")
+
+    def _boot_wait(self, mode):
+        if self.running or self.test_busy:
+            return
+        self._boot_try += 1
+        try:
+            from bot import find_game_window
+            win = find_game_window()
+        except Exception:
+            win = None
+        if win is None:
+            if self._boot_try < 180:                      # up to 15 minutes (login / launcher takes time)
+                self.root.after(5000, lambda: self._boot_wait(mode))
+            else:
+                self.ulog("boot: the game window did not appear in 15 minutes -> not starting")
+            return
+        if getattr(self, "_boot_seen", None) is None:     # window found: give the game 40 s to finish loading
+            self._boot_seen = time.time()
+            self.root.after(5000, lambda: self._boot_wait(mode))
+            return
+        if time.time() - self._boot_seen < 40:
+            self.root.after(5000, lambda: self._boot_wait(mode))
+            return
+        self.ulog("boot: game window found -> continuing the last job (%s)" % mode)
+        self.status.set("부팅 후 사냥을 이어서 시작합니다")
+        self.run_test(self.tlog_h, self._job_hunt, "run" if mode in ("here", "collect") else mode)
 
     def ulog(self, text):
         try:
@@ -971,6 +1057,11 @@ class App:
         A = _il.reload(A) if A else _il.import_module("auto_collect")
         c = self.make_cfg()
         self.hunt_mode = mode
+        try:
+            with open(LAST_JOB_FILE, "w", encoding="utf-8") as f:
+                json.dump({"hunt": mode, "ts": time.time()}, f)
+        except Exception:
+            pass
         c["start_here"] = mode in ("here", "collect")
         c["collect_here"] = (mode == "collect")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
@@ -985,6 +1076,7 @@ class App:
         if self.running:
             self._user_stop = True
             self._rehunt = None
+            forget_last_job()
             STOP_FLAG.set()
             self.stop_event.set()
             self.status.set("멈추는 중...")
@@ -1389,6 +1481,7 @@ class App:
                 if down and not was_down and self.running:
                     self._user_stop = True
                     self._rehunt = None
+                    forget_last_job()
                     STOP_FLAG.set()
                     self.stop_event.set()
                     self.set_status("Delete 키 눌림 - 멈추는 중...")
