@@ -129,6 +129,14 @@ def close_windows(win, tries=4):
         time.sleep(1.0)
         if hud_present(shot(win)):
             return True
+        try:
+            if getattr(win, "isMinimized", False) or win.left < -1000:
+                log("the game window is minimized -> bringing it back")
+                focus_game(win)
+                time.sleep(1.5)
+                continue
+        except Exception:
+            pass
         log("a window is open on the field screen -> closing it")
         click_n(win, 1218, 62, 1.2)
     return hud_present(shot(win))
