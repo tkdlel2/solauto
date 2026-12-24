@@ -158,6 +158,15 @@ def watch(win, seconds, label):
         if RETURNED.is_set():
             return "returned"
         img = shot(win)
+        try:
+            import revive
+            if revive.dead_screen(img):                        # death screen: revive, restore the penalty, then walk back
+                if revive.recover(win, log):
+                    RETURNED.set()
+                    return "returned"
+                return "dead"
+        except Exception as e:
+            log("death handling failed: %s" % e)
         if time.time() >= AH["next"] and hud_present(img):      # hunting check: the Nine must change while the character hunts
             AH["next"] = time.time() + 60
             rg = nine_range(win)

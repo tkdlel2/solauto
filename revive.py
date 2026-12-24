@@ -1,0 +1,87 @@
+import time
+import pyautogui
+from fav_cleanup import shot, click_n
+import town_shop as TS
+
+# revive.py - the character died: revive (Space), then restore the death penalty (experience tab, item tab) with the free
+# restores / restore scrolls the game gives, then close the window.  Pictures in shop_tpl/.
+
+
+def dead_screen(img):
+    return TS.find(img, "death_loss.png", 0.8) is not None
+
+
+def revive(win, log, limit=90):
+    """Press Space until the death screen is gone (the game also revives by itself after a while)."""
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        if not dead_screen(shot(win)):
+            time.sleep(3.0)
+            return True
+        pyautogui.press("space")
+        time.sleep(2.0)
+    log("revive: death screen did not go away")
+    return False
+
+
+def window_open(img):
+    return TS.find(img, "restore_title.png", 0.8) is not None
+
+
+def do_one(win, log):
+    """Restore the first entry of the open tab. False when nothing could be restored."""
+    img = shot(win)
+    row = TS.find(img, "row_del.png", 0.7)
+    if row is None:
+        return False
+    click_n(win, row[0], row[1], 0.8)
+    pyautogui.press("space")
+    time.sleep(1.3)
+    ok = TS.find(shot(win), "confirm_ok.png", 0.75)
+    if ok is None:                                   # the Space key did not press the restore button: click it
+        b = TS.find(shot(win), "restore_btn.png", 0.75)
+        if b is None:
+            return False
+        click_n(win, b[0], b[1], 1.3)
+        ok = TS.find(shot(win), "confirm_ok.png", 0.75)
+        if ok is None:
+            return False
+    click_n(win, ok[0], ok[1], 1.8)
+    return True
+
+
+def restore_penalty(win, log):
+    img = shot(win)
+    icon = TS.find(img, "restore_icon.png", 0.8)
+    if icon is None:
+        log("restore: no death penalty icon (nothing to restore)")
+        return True
+    click_n(win, icon[0], icon[1], 1.8)
+    if not window_open(shot(win)):
+        log("restore: window did not open")
+        return False
+    for tab, label in (("tab_exp.png", "experience"), ("tab_item.png", "items")):
+        t = TS.find(shot(win), tab, 0.7)
+        if t is not None:
+            click_n(win, t[0], t[1], 1.2)
+        n = 0
+        for _ in range(40):
+            if not do_one(win, log):
+                break
+            n += 1
+        log("restore: %s tab -> %d restored" % (label, n))
+    x = TS.find(shot(win), "restore_x.png", 0.8)
+    if x is not None and window_open(shot(win)):
+        click_n(win, x[0], x[1], 1.5)
+    return True
+
+
+def recover(win, log):
+    log("the character died -> reviving")
+    if not revive(win, log):
+        return False
+    try:
+        restore_penalty(win, log)
+    except Exception as e:
+        log("restore failed: %s" % e)
+    return True
