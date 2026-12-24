@@ -653,10 +653,13 @@ def hunt_only(cfg):
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
     try:
         g = random.choice(gs)
-        while not GN.goto(win, g):
-            log("hunt only: could not go to ground %d -> retrying in 30 s" % g)
-            sleep_checked(30)
-            g = random.choice(gs)
+        if cfg.get("start_here"):
+            log("hunt only: starting right here (no walking first)")
+        else:
+            while not GN.goto(win, g):
+                log("hunt only: could not go to ground %d -> retrying in 30 s" % g)
+                sleep_checked(30)
+                g = random.choice(gs)
         autohunt.start(win, log)
         last_round = time.time()
         while True:

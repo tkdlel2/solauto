@@ -718,6 +718,7 @@ class App:
         ttk.Label(hi_, text="분 사이에서 매번 랜덤  (가방 49% 넘으면 바로 분해)", font=("Malgun Gothic", 10)).pack(side="left")
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
+        ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
         ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")
         self.tlog_h = tk.Text(ph, height=9, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
@@ -815,7 +816,9 @@ class App:
         import importlib as _il
         A = sys.modules.get("auto_collect")
         A = _il.reload(A) if A else _il.import_module("auto_collect")
-        A.main("hunt", None, self.make_cfg())
+        c = self.make_cfg()
+        c["start_here"] = (mode == "here")           # True: do not walk anywhere first, hunt right where the character stands
+        A.main("hunt", None, c)
 
     def stop_now(self):
         """The stop buttons: the same as the Delete key."""
