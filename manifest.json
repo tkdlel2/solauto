@@ -1,7 +1,7 @@
 {
  "files": {
   "auto_collect.py": "351347c0dcde8a65ae9142befc8ef5be5b8d130702a4b9c3e79774d7705a2152",
-  "autohunt.py": "0997b617d6dc719f9b41a37bbaf6e5cdb3872157ae4f465c1fffc1a6c894440f",
+  "autohunt.py": "8984cdb0d67143cc1ebe362ff842f008a3fb555d98416900c8d178a3d58a0b9d",
   "bot.py": "62be1625aaf66cef60a2a95aa20921e301ee059bcba17628eda2647003f77d52",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
   "cvfix.py": "1db065a389a1c566b4f89f5ce4fc21233aca47faaaf72778d7bbc12e2c93051c",
@@ -15,7 +15,7 @@
   "helpdesk.py": "5c049a6f87fc83045d9dcb7b8cb656a11773d2190ca8e0a3718064f4f9f99b5a",
   "launcher.py": "3d28b083339b59562868d3f1c4985953dc093203288ad4c85da83b4870e0bac6",
   "nav_test.py": "61be725ddfb02f5844e5e0bd04c25a71ad5e55d32593cf4fbc2e0d8172d74044",
-  "open_boxes.py": "6883730ac3d068aa87e19077dae30e76870c9f2ddb3f88ad23ef48e87bc5bbda",
+  "open_boxes.py": "a0b147509a1865e00dc8f2ea99825475bb9aab34b7443b358e283a4074771520",
   "register_all.py": "f6531992445bef569244e990b483f090058ff6755ae8e9a66a979c4c5d94cafb",
   "revive.py": "e44f245c231ada0dc0cd585ced475d50e9f6769bcb6bdbc6c9e29fc8dceda69c",
   "round_runner.py": "3d8b91a3c2cbcc9fff8a332b42942403c6e93c3bc4009f40ac94581e906580dc",

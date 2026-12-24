@@ -149,13 +149,19 @@ def run(win):
     for _ in range(MAX_USES):
         _wheel(win, 30, True)
         found = None
-        for page in range(8):
+        prev = None
+        for page in range(24):                       # scroll down in small steps until the bottom of the bag
             img = shot(win)
             tiles = [t for t in find_tiles(img) if (t[0] // 20, t[1] // 20) not in skipped]
             if tiles:
                 found = tiles[0]
                 break
-            _wheel(win, 5, False)
+            gx0, gy0, gx1, gy1 = GRID
+            cur = cv2.cvtColor(img[gy0:gy1, gx0:gx1], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            if prev is not None and float(np.mean(np.abs(cur - prev))) < 1.0:
+                break                                 # the picture did not move: bottom reached
+            prev = cur
+            _wheel(win, 3, False)
         if found is None:
             break
         cx, cy, sc = found

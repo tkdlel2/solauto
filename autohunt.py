@@ -12,10 +12,10 @@ REGION = (20, 200, 440, 860)       # y0, y1, x0, x1 in the normalized picture
 
 def banner(img):
     y0, y1, x0, x1 = REGION
-    return TS.find(img[y0:y1, x0:x1], "hunt_on.png", 0.85) is not None
+    return TS.find(img[y0:y1, x0:x1], "hunt_on.png", 0.78) is not None
 
 
-def wait_banner(win, seconds=7.0):
+def wait_banner(win, seconds=8.0):
     t0 = time.time()
     while time.time() - t0 < seconds:
         if banner(shot(win)):
