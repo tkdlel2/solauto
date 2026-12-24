@@ -135,6 +135,17 @@ def after_return(win, cfg):
     except Exception as e:
         log("shop purchase failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
+    return pick_return_ground(cfg)
+
+
+def pick_return_ground(cfg):
+    """Random choice among the grounds the user listed for walking back after a return (None = keep the old one)."""
+    import random
+    gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 39]
+    g = random.choice(gs) if gs else None
+    if g:
+        log("return: walking back to ground %d (random pick of %s)" % (g, gs))
+    return g
 
 
 def watch(win, seconds, label):
@@ -280,7 +291,7 @@ def farm_money(win, cfg):
         while time.time() < until:
             v = watch(win, 120, g)
             if v == "returned":
-                after_return(win, cfg)
+                g = after_return(win, cfg) or g
                 if not GN.goto(win, g):
                     return "fail"
                 continue
@@ -348,7 +359,7 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
     while time.time() < end:
         verdict = watch(win, min(120, max(5, end - time.time())), g)
         if verdict == "returned":
-            after_return(win, cfg)
+            g = after_return(win, cfg) or g
             if not GN.goto(win, g):
                 return "fail"
             last_round = time.time()
