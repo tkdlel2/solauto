@@ -62,7 +62,7 @@ STOP_FLAG = threading.Event()
 def _install_stop_hooks():
     """Every mouse / keyboard action of the bot first checks STOP_FLAG. Releasing actions (keyUp / mouseUp) stay allowed."""
     for name in ("press", "moveTo", "moveRel", "click", "doubleClick", "rightClick", "keyDown", "mouseDown",
-                 "scroll", "dragTo", "write", "typewrite", "hotkey"):
+                 "scroll", "dragTo", "write", "typewrite", "hotkey", "screenshot"):
         orig = getattr(pyautogui, name, None)
         if orig is None or getattr(orig, "_solauto_wrapped", False):
             continue
