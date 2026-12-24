@@ -292,8 +292,8 @@ class App:
         self.mini = None
         topbar = tk.Frame(root)
         topbar.pack(fill="x", before=self.nb)
-        tk.Button(topbar, text="▼ 작게 (시작·중지만 보이는 작은 창으로)", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white",
-                  command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
+        tk.Button(topbar, text="▼ 작게 보기 (눌러서 작은 버튼 창으로)", font=("맑은 고딕", 13, "bold"), bg="#455a64", fg="white",
+                  height=2, command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
         main = ttk.Frame(self.nb)
         self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
@@ -459,21 +459,21 @@ class App:
                 m.attributes("-topmost", True)
                 m.resizable(False, False)
                 bf = tk.Frame(m)
-                bf.pack(fill="x", padx=4, pady=(4, 2))
-                tk.Button(bf, text="▶ 사냥 시작", font=("맑은 고딕", 10, "bold"), bg="#2e7d32", fg="white", width=10,
-                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", padx=2)
-                tk.Button(bf, text="▶ 여기서 사냥", font=("맑은 고딕", 10, "bold"), bg="#1565c0", fg="white", width=11,
-                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=2)
-                tk.Button(bf, text="▶ 수집", font=("맑은 고딕", 10, "bold"), bg="#6a1b9a", fg="white", width=7,
-                          command=lambda: (None if self.running else self.start(loop=True))).pack(side="left", padx=2)
-                tk.Button(bf, text="▶ 여기서 수집", font=("맑은 고딕", 10, "bold"), bg="#00838f", fg="white", width=11,
-                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=2)
-                tk.Button(bf, text="■ 중지", font=("맑은 고딕", 10, "bold"), bg="#c62828", fg="white", width=8,
-                          command=self.stop_now).pack(side="left", padx=2)
-                tk.Button(bf, text="▲ 크게", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white", width=8,
-                          command=self.go_big).pack(side="left", padx=2)
-                tk.Label(m, textvariable=self.status, font=("맑은 고딕", 9), anchor="w", justify="left",
-                         wraplength=400).pack(fill="x", padx=8, pady=(0, 4))
+                bf.pack(fill="x", padx=6, pady=(6, 2))
+                F = ("맑은 고딕", 13, "bold")
+                items = (
+                    ("▶ 사냥 시작", "#2e7d32", lambda: self.run_test(self.tlog_h, self._job_hunt, "run")),
+                    ("▶ 여기서 사냥", "#1565c0", lambda: self.run_test(self.tlog_h, self._job_hunt, "here")),
+                    ("▶ 여기서 수집", "#00838f", lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")),
+                    ("▶ 즐겨찾기 수집", "#6a1b9a", lambda: (None if self.running else self.start(loop=True))),
+                    ("■ 중지", "#c62828", self.stop_now),
+                    ("▲ 크게", "#455a64", self.go_big),
+                )
+                for k, (txt, col, cmd) in enumerate(items):
+                    tk.Button(bf, text=txt, font=F, bg=col, fg="white", width=13, height=2,
+                              command=cmd).grid(row=k // 3, column=k % 3, padx=3, pady=3, sticky="nsew")
+                tk.Label(m, textvariable=self.status, font=("맑은 고딕", 11, "bold"), anchor="w", justify="left",
+                         wraplength=520).pack(fill="x", padx=10, pady=(0, 6))
                 m.protocol("WM_DELETE_WINDOW", self.go_big)
                 self.mini = m
             self.mini.geometry("+%d+%d" % (x, y))
