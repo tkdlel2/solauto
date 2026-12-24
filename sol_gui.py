@@ -82,7 +82,7 @@ _install_stop_hooks()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "5"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "6"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -689,6 +689,10 @@ class App:
         """Started by Windows after a reboot (--boot): wait for the game window, then continue the last hunting job."""
         if "--boot" not in sys.argv or self.resume or self.running:
             return
+        # the program only opens by itself after a reboot; the user presses start (the game may need things done first)
+        self.status.set("부팅 후 자동으로 켜졌어요 - 게임 준비가 끝나면 시작 버튼을 눌러 주세요")
+        self.ulog("boot: program opened by Windows -> waiting for the user to press start")
+        return
         try:
             with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
