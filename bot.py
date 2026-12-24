@@ -3,6 +3,7 @@ import cv2
 import numpy as np
 import pyautogui
 import cvfix  # noqa: F401  (pictures in folders with non-English names)
+import keyfocus  # noqa: F401  (key presses always go to the game window)
 import pygetwindow as gw
 
 pyautogui.FAILSAFE = True   # move the mouse to the top-left corner of the screen to stop

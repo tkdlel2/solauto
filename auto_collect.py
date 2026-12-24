@@ -5,6 +5,7 @@ import time
 import cv2
 import numpy as np
 import pyautogui
+import keyfocus  # noqa: F401
 from bot import find_game_window, focus_game
 from fav_cleanup import shot, click_n
 import helpdesk as H
