@@ -631,8 +631,8 @@ def hunt_only(cfg):
         threading.Thread(target=heal_guard, args=(win, cfg, stop), daemon=True).start()
     gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
     if not gs:
-        log("hunt only: no ground number was entered in the return-ground boxes -> stopped")
-        return "fail"
+        gs = [39]
+        log("hunt only: no ground number entered -> using ground 39 (cursed mountains)")
     lo_m = float(cfg.get("hunt_min_min", 3))
     hi_m = max(lo_m, float(cfg.get("hunt_min_max", 5)))
     interval = random.uniform(lo_m, hi_m) * 60
