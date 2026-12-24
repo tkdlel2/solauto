@@ -129,7 +129,7 @@ def sync_code(src):
                     with open(dst, "wb") as f:
                         f.write(data)
                     changed.append(name)
-        for sub in ("keywords", "priority", "box_tpl", "weight_digits", "gold_digits2", "shop_tpl"):
+        for sub in ("keywords", "priority", "box_tpl", "weight_digits", "gold_digits2", "shop_tpl", "ground_rows"):
             d = os.path.join(src, sub)
             if os.path.isdir(d):
                 out = os.path.join(CODE_DIR, sub)
@@ -150,7 +150,7 @@ def sync_code(src):
 import hashlib
 import urllib.request
 
-ALLOWED = re.compile(r"^(?:[A-Za-z0-9_]+\.py|priority_stats\.txt|(?:keywords|priority|box_tpl|weight_digits|gold_digits2|shop_tpl)/[A-Za-z0-9_\-]+\.png)$")
+ALLOWED = re.compile(r"^(?:[A-Za-z0-9_]+\.py|priority_stats\.txt|(?:keywords|priority|box_tpl|weight_digits|gold_digits2|shop_tpl|ground_rows)/[A-Za-z0-9_\-]+\.png)$")
 
 
 def _get(url):

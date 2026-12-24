@@ -105,7 +105,8 @@ def _crop_find(img, name, thr):
 
 def companion_dead(img):
     """The panel shows the red word '사망' (dead) for the other character."""
-    return _crop_find(img, "comp_dead.png", 0.75) is not None
+    # red '사망' (dead) or '대기 중' (waiting / not responding) instead of '자동 사냥 중'
+    return _crop_find(img, "comp_dead.png", 0.75) is not None or _crop_find(img, "comp_wait.png", 0.75) is not None
 
 
 def switch_character(win, log):

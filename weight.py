@@ -14,7 +14,7 @@ from fav_cleanup import shot, click_n
 REGION = (915, 126, 1020, 152)        # x0, y0, x1, y1 of the weight text on the 1267x722 picture (bag window open)
 BAG_ICON = (1162, 66)
 CLOSE_X = (1218, 62)
-DIGIT_DIR = "weight_digits"
+DIGIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "weight_digits")
 SAMPLE_DIR = "weight_samples"
 GW, GH = 8, 12                         # glyphs are compared at this size
 

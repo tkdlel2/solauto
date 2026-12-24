@@ -10,7 +10,7 @@ from fav_cleanup import shot
 #   read_gold(img) returns an int, or None when the number cannot be read (unknown digit pictures are saved).
 
 REGION = (640, 42, 740, 68)           # x0, y0, x1, y1 on the 1267x722 picture (tuned after the first samples)
-DIGIT_DIR = "gold_digits2"
+DIGIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gold_digits2")
 SAMPLE_DIR = "gold_samples"
 GW, GH = 8, 12
 

@@ -14,7 +14,7 @@ from fav_cleanup import shot, click_n, NORM_W, NORM_H
 #               FREE walk button (never the 300 gold teleport button).
 #   All positions are measured on the 1267x722 picture of the game window.
 
-DIR = "ground_rows"
+DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ground_rows")   # next to this file (also inside ./code of the .exe)
 MINIMAP = (1125, 172)             # clicking the minimap (top right) opens the world map
 TAB_REGION_INFO = (113, 164)
 TAB_FAVORITES = (232, 164)        # second tab: the favourites list (short, the grounds the user visits most)

@@ -61,7 +61,7 @@ def trim_items(win, keep):
 def empty_enhance_screen(img):
     """True when the enhance screen shows the message 'select an item to engrave' (nothing selected)."""
     try:
-        t = cv2.imread(os.path.join("box_tpl", "enh_empty.png"), cv2.IMREAD_GRAYSCALE)
+        t = cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), "box_tpl", "enh_empty.png"), cv2.IMREAD_GRAYSCALE)
         if t is None:
             return False
         h, w = img.shape[:2]

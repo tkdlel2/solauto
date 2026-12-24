@@ -11,7 +11,7 @@ from fav_cleanup import shot, click_n
 #   3. close the shop with ESC (one press only, and only while the shop is open)
 # Everything is found by pictures in shop_tpl/ (so it works wherever the NPC stands); in-game Nine only.
 
-DIR = "shop_tpl"
+DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shop_tpl")   # next to this file (also inside ./code of the .exe)
 SCALES = (1.0, 0.92, 1.08, 0.85, 1.16)
 
 

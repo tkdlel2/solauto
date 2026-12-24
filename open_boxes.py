@@ -13,7 +13,7 @@ from fav_cleanup import shot, click_n
 #   picture (box_tpl/dlg_icon.png) and its colour: a blue (rare) or other-coloured picture is cancelled, not used.
 #   Nothing here deletes or dismantles anything.
 
-TPL_DIR = "box_tpl"
+TPL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "box_tpl")
 DEBUG_DIR = "box_debug"
 GRID = (915, 150, 1195, 545)           # bag item grid on the 1267x722 picture (x0, y0, x1, y1)
 ALL_TAB = (1220, 185)
