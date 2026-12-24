@@ -532,6 +532,7 @@ def handle(verdict, g, win, state):
     return False
 
 
+CLICKS = 5                         # clicks on the return scroll slot per attempt
 SCROLL_SLOT = (813, 650)           # the F5 quick slot (return scroll) in the normalized 1267x722 game picture
 
 
@@ -573,8 +574,9 @@ def heal_guard(win, cfg, stop):
                 hunt_off = True
                 time.sleep(0.4)
             from fav_cleanup import click_n
-            log("HP %d%% -> clicking the return scroll slot with the mouse" % int(f * 100))
-            click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.1)          # mouse click first (F5 was not reliable)
+            log("HP %d%% -> clicking the return scroll slot %d times" % (int(f * 100), CLICKS))
+            for _ in range(CLICKS):                                     # mouse clicks first (F5 was not reliable)
+                click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.12)
             last = time.time()
             went = False
             for step in range(2):
