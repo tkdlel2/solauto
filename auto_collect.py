@@ -717,6 +717,10 @@ def hunt_only(cfg):
     fcfg["enhance"] = False
     fcfg["dismantle"] = True
     fcfg["dismantle_leftovers"] = True
+    if cfg.get("collect_here"):          # hunt where the character stands AND register / enhance the Unengraved + Engraved tabs each round
+        fcfg["enhance"] = True
+        fcfg["favorites_only"] = False
+        log("hunt here + collect: each round also works the Unengraved and Engraved tabs (not only the favorites)")
     fcfg["reopen_after"] = True          # multi-dismantle -> open unidentified white/green equipment -> dismantle once more
     try:
         import ground_nav as _gn

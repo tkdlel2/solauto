@@ -466,6 +466,8 @@ class App:
                           command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=2)
                 tk.Button(bf, text="▶ 수집", font=("맑은 고딕", 10, "bold"), bg="#6a1b9a", fg="white", width=7,
                           command=lambda: (None if self.running else self.start(loop=True))).pack(side="left", padx=2)
+                tk.Button(bf, text="▶ 여기서 수집", font=("맑은 고딕", 10, "bold"), bg="#00838f", fg="white", width=11,
+                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=2)
                 tk.Button(bf, text="■ 중지", font=("맑은 고딕", 10, "bold"), bg="#c62828", fg="white", width=8,
                           command=self.stop_now).pack(side="left", padx=2)
                 tk.Button(bf, text="▲ 크게", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white", width=8,
@@ -802,6 +804,7 @@ class App:
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
+        ttk.Button(hr, text="▶ 여기서 수집 (비각인/각인)", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
         ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")
         self.tlog_h = tk.Text(ph, height=9, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
@@ -901,7 +904,8 @@ class App:
         A = _il.reload(A) if A else _il.import_module("auto_collect")
         c = self.make_cfg()
         self.hunt_mode = mode
-        c["start_here"] = (mode == "here")           # True: do not walk anywhere first, hunt right where the character stands
+        c["start_here"] = mode in ("here", "collect")
+        c["collect_here"] = (mode == "collect")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
 
     def stop_now(self):
