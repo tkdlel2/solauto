@@ -1,7 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "1dc97dd0d57198a7efef31fc7be0e686b5623a6ff42b238ad1c8ea5a3630dfac",
-  "autohunt.py": "a42bb0e53173d672a398d2abb6ed1aadd4c68c0a1cb54dbd9c01bc94d0bdd3fd",
+  "auto_collect.py": "df5ae480463f22f934713870ccdf04ab0473f68fd235025ff199e256ed6e63b9",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
@@ -66,7 +65,6 @@
   "gold_digits2/d8_unk370.png": "79be7631cd74109d1d9db6df3965f5bab54000ca82d761e9c8fa3e2f6ed3ea48",
   "gold_digits2/d9_unk370.png": "2d1feac6e243263400cbd81b3f20379eb23bc1f0813bd0bd558af1d02acb2739",
   "shop_tpl/auto_buy.png": "02e52ba9cdbe76e3972859d6b6b404de99e92d9be590fdcc55ad94bb5a468882",
-  "shop_tpl/auto_on.png": "a00aa41dfe15329d901d8a1dd1a8717e08949f50db50b69b792ae8201b8f08d3",
   "shop_tpl/buy.png": "46c3442d19571f92b83f82b2fea45f4e2d58bb59ff0181be2929cfb0c7052013",
   "shop_tpl/npc_btn.png": "5e1492e1472a9062a1f052bef1c83b1756ce8e4fe9845a621a9d07a7c6fce3bb",
   "shop_tpl/npc_row1.png": "105dd9f81a7d12f148727e28a9898b74c40321fca75d17f2513ec6978855eea8",

@@ -116,6 +116,7 @@ def close_windows(win, tries=4):
     return hud_present(shot(win))
 
 
+AH = {"next": 0.0, "last": None, "same": 0}   # hunting check state (Nine must change)
 RETURNED = threading.Event()        # set by the heal guard after it pressed F5 (return scroll): the hunting loop must react
 GUARD_QUIET_UNTIL = [0.0]
 
@@ -152,19 +153,22 @@ def watch(win, seconds, label):
     """Hunt for `seconds`; returns 'ok', 'low' (HP too low) or 'dead'."""
     end = time.time() + seconds
     low_n = dead_n = 0
-    ah_next = 0.0
     while time.time() < end:
         sleep_checked(10)
         if RETURNED.is_set():
             return "returned"
         img = shot(win)
-        if time.time() >= ah_next and hud_present(img):      # keep the game's auto hunting (Y) running
-            ah_next = time.time() + 60
-            try:
-                import autohunt
-                autohunt.ensure(win, log, True)
-            except Exception as e:
-                log("auto hunting check failed: %s" % e)
+        if time.time() >= AH["next"] and hud_present(img):      # hunting check: the Nine must change while the character hunts
+            AH["next"] = time.time() + 60
+            rg = nine_range(win)
+            if rg is not None:
+                AH["same"] = AH["same"] + 1 if rg == AH["last"] else 0
+                AH["last"] = rg
+                if AH["same"] >= 2:                              # same Nine for ~2 minutes -> auto hunting (Y) is probably off
+                    log("Nine unchanged for 2 minutes (%s) -> pressing Y (auto hunting toggle)" % (rg,))
+                    pyautogui.press("y")
+                    AH["same"] = 0
+                    AH["last"] = None
             img = shot(win)
         learn_hud(img)
         f = hp_fraction(img)
