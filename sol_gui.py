@@ -21,6 +21,7 @@ if sys.stdout is None:                              # windowed .exe has no conso
     sys.stdout = open(os.devnull, "w")
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
+DEFAULT_EXE_NUMBER = "3679"          # the program starts as <number>.exe so that it is easy to find (changeable: "exe_name" in gui_settings.json)
 DEFAULT_UPDATE_URL = "https://raw.githubusercontent.com/tkdlel2/solauto/main"     # every computer updates from here, always
 FROZEN = bool(getattr(sys, "frozen", False))       # True when run as the single .exe
 BASE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
@@ -236,6 +237,7 @@ class App:
         self.v_limit = tk.StringVar(value=str(s.get("limit", 0)))
         self.v_src = tk.StringVar(value=s.get("src", ""))
         self.v_url = tk.StringVar(value=(s.get("url", "") or "").strip() or DEFAULT_UPDATE_URL)
+        self.exe_name = str(s.get("exe_name", "") or DEFAULT_EXE_NUMBER)
         self.v_auto = tk.BooleanVar(value=True)      # automatic update + restart is always on (no question, no switch)
         self.v_lvn = tk.IntVar(value=5)      # fixed: everything is enhanced up to +5 at most
         self.v_lvp = tk.IntVar(value=5)
@@ -349,9 +351,32 @@ class App:
             self.root.after(200, lambda: self.move_to(self.pos, warn=False))
         if FROZEN:
             self.root.after(500, self.do_update)
+            self.root.after(2500, self.ensure_numbered_exe)
             self.root.after(3000, self.maybe_resume)
             self.t0 = time.time()
             self.root.after(300000, self.idle_update)
+
+    def ensure_numbered_exe(self):
+        """The .exe is started under a number name (default 3679.exe) so it is easy to find. A copy with that name is made next to
+        the original (the original is not touched, so old shortcuts keep working) and the program restarts from the copy."""
+        if not FROZEN:
+            return False
+        try:
+            num = re.sub(r"\D", "", self.exe_name) or DEFAULT_EXE_NUMBER
+            cur = os.path.abspath(sys.executable)
+            target = os.path.join(os.path.dirname(cur), num + ".exe")
+            if os.path.normcase(cur) == os.path.normcase(target):
+                return False
+            if not os.path.exists(target) or os.path.getsize(target) != os.path.getsize(cur):
+                shutil.copy2(cur, target)
+                self.ulog("numbered exe created: " + target)
+            if self.running or self.test_busy:
+                return False                      # later, when nothing is running
+            self.status.set("프로그램 이름을 %s.exe 로 바꿔서 다시 켜는 중..." % num)
+            return self.restart_app(resume_loop=False, exe=target)
+        except Exception as e:
+            self.ulog("numbered exe failed: %s" % e)
+            return False
 
     def idle_update(self):
         """Every 5 minutes while NOTHING is running: fetch updates and restart by itself if this window changed.
@@ -360,6 +385,8 @@ class App:
             if time.time() - self.t0 > 600:
                 self.restart_n = 0                      # the last restart worked: allow the next update to restart again
             if self.v_auto.get() and not self.running and not self.test_busy:
+                if self.ensure_numbered_exe():
+                    return
                 if self.auto_update() == "restart":
                     self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
                     if self.restart_app(resume_loop=False):
@@ -461,7 +488,7 @@ class App:
             return "restart"
         return None
 
-    def restart_app(self, resume_loop=False, deadline=None):
+    def restart_app(self, resume_loop=False, deadline=None, exe=None):
         """Start a fresh copy of this program, then close this one."""
         try:
             with open(RESUME_FILE, "w", encoding="utf-8") as f:
@@ -469,7 +496,7 @@ class App:
             env = dict(os.environ)
             env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"      # the new copy must unpack itself (not reuse this one's temp folder)
             env.pop("_MEIPASS2", None)
-            subprocess.Popen([sys.executable], env=env, cwd=BASE, close_fds=True,
+            subprocess.Popen([exe or sys.executable], env=env, cwd=BASE, close_fds=True,
                              creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
         except Exception as e:
             try:
@@ -865,7 +892,7 @@ class App:
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
-                           "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "exe_name": self.exe_name, "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
