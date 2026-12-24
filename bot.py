@@ -17,6 +17,27 @@ def find_game_window():
     return wins[0]
 
 
+def focus_game(win):
+    """Bring the game window to the front (restore if minimized) so clicks and keys reach it."""
+    import time as _t
+    try:
+        if getattr(win, "isMinimized", False):
+            win.restore()
+            _t.sleep(0.5)
+    except Exception:
+        pass
+    try:
+        win.activate()
+    except Exception:
+        pass
+    _t.sleep(0.4)
+    try:   # fallback: a click on the title bar always brings it forward (safe spot)
+        pyautogui.click(win.left + win.width // 2, win.top + 10)
+    except Exception:
+        pass
+    _t.sleep(0.4)
+
+
 def capture_window(win):
     shot = pyautogui.screenshot(region=(win.left, win.top, win.width, win.height))
     return cv2.cvtColor(np.array(shot), cv2.COLOR_RGB2BGR)

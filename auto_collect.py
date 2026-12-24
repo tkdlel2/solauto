@@ -5,7 +5,7 @@ import time
 import cv2
 import numpy as np
 import pyautogui
-from bot import find_game_window
+from bot import find_game_window, focus_game
 from fav_cleanup import shot, click_n
 import helpdesk as H
 import ground_nav as GN
@@ -682,6 +682,8 @@ def main(mode="hp", arg=None, cfg=None):
     if win is None:
         log("game window not found")
         return
+    focus_game(win)
+    win = find_game_window() or win
     if mode == "hp":
         for _ in range(5):
             f = hp_fraction(shot(win))
