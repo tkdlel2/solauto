@@ -21,6 +21,7 @@ if sys.stdout is None:                              # windowed .exe has no conso
     sys.stdout = open(os.devnull, "w")
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
+DEFAULT_UPDATE_URL = "https://raw.githubusercontent.com/tkdlel2/solauto/main"     # every computer updates from here, always
 FROZEN = bool(getattr(sys, "frozen", False))       # True when run as the single .exe
 BASE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
 CODE_DIR = os.path.join(BASE, "code") if FROZEN else BASE   # inside the .exe the program files are read from ./code
@@ -234,8 +235,8 @@ class App:
         self.v_max = tk.StringVar(value=str(s["max"]))
         self.v_limit = tk.StringVar(value=str(s.get("limit", 0)))
         self.v_src = tk.StringVar(value=s.get("src", ""))
-        self.v_url = tk.StringVar(value=s.get("url", ""))
-        self.v_auto = tk.BooleanVar(value=bool(s.get("auto", True)))
+        self.v_url = tk.StringVar(value=(s.get("url", "") or "").strip() or DEFAULT_UPDATE_URL)
+        self.v_auto = tk.BooleanVar(value=True)      # automatic update + restart is always on (no question, no switch)
         self.v_lvn = tk.IntVar(value=5)      # fixed: everything is enhanced up to +5 at most
         self.v_lvp = tk.IntVar(value=5)
         self.v_unstar = tk.BooleanVar(value=bool(s.get("unstar_high", False)))
@@ -326,8 +327,8 @@ class App:
             e3 = ttk.Entry(f4, textvariable=self.v_src)
             e3.pack(fill="x", padx=10, pady=(0, 6))
             e3.bind("<FocusOut>", lambda e: self.save())
-            ttk.Checkbutton(f4, text="묻지 않고 자동으로 업데이트 받기 (조작창이 바뀌면 스스로 껐다 켜고 이어서 시작)",
-                            variable=self.v_auto, command=self.save).pack(anchor="w", padx=10, pady=(0, 6))
+            ttk.Checkbutton(f4, text="묻지 않고 자동으로 업데이트 받기 - 항상 켜짐 (조작창이 바뀌면 스스로 껐다 켜고 이어서 시작)",
+                            variable=self.v_auto, state="disabled").pack(anchor="w", padx=10, pady=(0, 6))
 
         f3 = ttk.Frame(main)
         f3.pack(fill="x", **pad)
@@ -487,30 +488,12 @@ class App:
         if not FROZEN:
             return False
         url = self.v_url.get().strip()
-        if url and self.v_auto.get():
-            if self.auto_update() == "restart":
-                self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
-                return self.restart_app(resume_loop=resume_loop)
-            return False
-        if url:
-            changed, err = url_check(url)
-            if err:
-                self.status.set(err)
-                return False
-            if not changed:
-                self.status.set("최신 버전입니다")
-                return False
-            from tkinter import messagebox
-            names = ", ".join(n for n, _ in changed)
-            if messagebox.askyesno("업데이트", "새 업데이트가 있어요.\n\n바뀐 파일: %s\n\n지금 받을까요?" % names):
-                done, bad = url_apply(url, changed)
-                self.status.set("업데이트 완료: %d개%s" % (len(done), (" / 실패: " + ", ".join(bad)) if bad else ""))
-                if "sol_gui.py" in done:
-                    messagebox.showinfo("업데이트", "조작창 화면이 새로 바뀌었어요.\n프로그램을 껐다가 다시 켜면 적용돼요.")
-            else:
-                self.status.set("업데이트를 건너뛰었어요")
-        else:
-            self.status.set(sync_code(self.v_src.get()))
+        if not url:
+            url = DEFAULT_UPDATE_URL
+            self.v_url.set(url)
+        if self.auto_update() == "restart":
+            self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
+            return self.restart_app(resume_loop=resume_loop)
         return False
 
     # ------------------------------------------------------------ settings
