@@ -1,6 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "5d5be318add7b3adac0c922ebad59b6d1408a69a2193e6c3f5f6028db64e2e3e",
+  "auto_collect.py": "6a8adb6acf9bad7a168d2ea2359b1a49c0ae3eda889b8626c97ff605e6e454a4",
   "autohunt.py": "8984cdb0d67143cc1ebe362ff842f008a3fb555d98416900c8d178a3d58a0b9d",
   "bot.py": "b28fd612462d53eecd4c83f28de88bc376887534b072e542b92563452970fe62",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
@@ -18,7 +18,7 @@
   "nav_test.py": "61be725ddfb02f5844e5e0bd04c25a71ad5e55d32593cf4fbc2e0d8172d74044",
   "open_boxes.py": "682cdcc85120d2b093c19385dfbda0dae23ec6cc379571142428c9c5fd2bc6a3",
   "register_all.py": "f6531992445bef569244e990b483f090058ff6755ae8e9a66a979c4c5d94cafb",
-  "revive.py": "efbf3b90035a31e54d78b8e0977fa4db3eb7c2efbe923a2aa1df3b92e55fa427",
+  "revive.py": "cde591d6e4e02098ac73e28e5717e649fe258e79e6d4ff296be2ee835ec472c3",
   "round_runner.py": "3d8b91a3c2cbcc9fff8a332b42942403c6e93c3bc4009f40ac94581e906580dc",
   "rr_fix.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
   "sol_gui.py": "8dcd47e458ba590bf0ff535c07bd17511502279f2eb2cb750f06e54c69f90dd3",

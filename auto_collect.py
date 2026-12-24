@@ -172,7 +172,19 @@ def companion_recover(win, cfg):
     log("the other character is dead -> switching to it")
     if not revive.switch_character(win, log):
         return False
+    time.sleep(3.0)
+    for k in range(2):                                    # accuracy first: make sure it really IS the other character now
+        m = revive.is_main(shot(win))
+        if m is not True:
+            break
+        log("still the main character in front -> switching again")
+        revive.switch_character(win, log)
+        time.sleep(4.0)
+    else:
+        log("the switch did not work -> not recovering now")
+        return False
     revive.recover(win, log)
+    time.sleep(3.0)
     try:
         import town_shop
         town_shop.buy_return_scrolls(win, cfg, log)
