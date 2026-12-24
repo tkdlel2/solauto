@@ -17,6 +17,7 @@ from fav_cleanup import shot, click_n, NORM_W, NORM_H
 DIR = "ground_rows"
 MINIMAP = (1125, 172)             # clicking the minimap (top right) opens the world map
 TAB_REGION_INFO = (113, 164)
+TAB_FAVORITES = (232, 164)        # second tab: the favourites list (short, the grounds the user visits most)
 LIST_X0, LIST_X1 = 26, 297        # list column
 LIST_Y0, LIST_Y1 = 228, 680
 ROW_PITCH = 75.7
@@ -138,25 +139,37 @@ def _find(win, tpl):
     return None
 
 
-def goto(win, n, walk=True):
-    """Select ground number n (row n of the list) on the world map; press the free walk button if walk=True."""
-    tpl = _tpl(n)
-    if tpl is None:
-        log("goto %d: no stored picture - run 'learn' first" % n)
-        return False
-    open_map(win)
+def _search_tab(win, tpl, n, scrolls, walk):
     to_top(win)
-    for i in range(60):
+    for i in range(scrolls):
         hit = _find(win, tpl)
         if hit:
             y, score = hit
             click_n(win, 150, LIST_Y0 + y, 1.0)
             log("goto %d: row found (match %.2f), selected" % (n, score))
             if walk:
-                click_n(win, MOVE_BTN[0], MOVE_BTN[1], 2.5)
+                click_n(win, MOVE_BTN[0], MOVE_BTN[1], 2.5)      # the free walk button, never the paid teleport
                 log("goto %d: walk button pressed" % n)
             return True
         _wheel(win, 3)
+    return False
+
+
+def goto(win, n, walk=True):
+    """Select ground number n on the world map and press the free walk button. The favourites tab is searched first
+    (short list), then the full 'Region info' list."""
+    tpl = _tpl(n)
+    if tpl is None:
+        log("goto %d: no stored picture - run 'learn' first" % n)
+        return False
+    click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
+    click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
+    if _search_tab(win, tpl, n, 6, walk):
+        return True
+    log("goto %d: not in the favourites -> searching the region list" % n)
+    click_n(win, TAB_REGION_INFO[0], TAB_REGION_INFO[1], 0.9)
+    if _search_tab(win, tpl, n, 60, walk):
+        return True
     log("goto %d: row not found" % n)
     close_map(win)
     return False
