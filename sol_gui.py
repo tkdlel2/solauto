@@ -460,10 +460,12 @@ class App:
                 m.resizable(False, False)
                 bf = tk.Frame(m)
                 bf.pack(fill="x", padx=4, pady=(4, 2))
-                tk.Button(bf, text="▶ 시작", font=("맑은 고딕", 10, "bold"), bg="#2e7d32", fg="white", width=8,
+                tk.Button(bf, text="▶ 사냥 시작", font=("맑은 고딕", 10, "bold"), bg="#2e7d32", fg="white", width=10,
                           command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", padx=2)
-                tk.Button(bf, text="▶ 여기서 시작", font=("맑은 고딕", 10, "bold"), bg="#1565c0", fg="white", width=11,
+                tk.Button(bf, text="▶ 여기서 사냥", font=("맑은 고딕", 10, "bold"), bg="#1565c0", fg="white", width=11,
                           command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=2)
+                tk.Button(bf, text="▶ 수집", font=("맑은 고딕", 10, "bold"), bg="#6a1b9a", fg="white", width=7,
+                          command=lambda: (None if self.running else self.start(loop=True))).pack(side="left", padx=2)
                 tk.Button(bf, text="■ 중지", font=("맑은 고딕", 10, "bold"), bg="#c62828", fg="white", width=8,
                           command=self.stop_now).pack(side="left", padx=2)
                 tk.Button(bf, text="▲ 크게", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white", width=8,
