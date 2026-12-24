@@ -461,7 +461,7 @@ def run_round(win, cfg):
         # then register what they gave and dismantle the rest (one extra pass)
         try:
             import open_boxes as OB2
-            if getattr(OB2, "LEFT_OVER", False) and cfg.get("open_boxes", True):
+            if (getattr(OB2, "LEFT_OVER", False) or cfg.get("reopen_after")) and cfg.get("open_boxes", True):
                 n2 = OB2.run(win)
                 H.log("unidentified equipment opened after dismantling: %d" % n2)
                 if n2 > 0:

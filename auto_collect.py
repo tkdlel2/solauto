@@ -640,6 +640,7 @@ def hunt_only(cfg):
     fcfg["enhance"] = False
     fcfg["dismantle"] = True
     fcfg["dismantle_leftovers"] = True
+    fcfg["reopen_after"] = True          # multi-dismantle -> open unidentified white/green equipment -> dismantle once more
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
     try:
         g = random.choice(gs)
