@@ -116,6 +116,7 @@ def close_windows(win, tries=4):
     return hud_present(shot(win))
 
 
+CFG = {}
 AH = {"next": 0.0, "last": None, "same": 0}   # hunting check state (Nine must change)
 RETURNED = threading.Event()        # set by the heal guard after it pressed F5 (return scroll): the hunting loop must react
 GUARD_QUIET_UNTIL = [0.0]
@@ -137,6 +138,34 @@ def after_return(win, cfg):
         log("shop purchase failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return pick_return_ground(cfg)
+
+
+def companion_recover(win, cfg):
+    """The other character of the account is dead: switch to it, revive + restore, buy scrolls, send it hunting, switch back."""
+    import revive
+    log("the other character is dead -> switching to it")
+    if not revive.switch_character(win, log):
+        return False
+    revive.recover(win, log)
+    try:
+        import town_shop
+        town_shop.buy_return_scrolls(win, cfg, log)
+    except Exception as e:
+        log("shop purchase failed: %s" % e)
+    g = pick_return_ground(cfg)
+    if g is None:
+        gs = cfg.get("farm_grounds") or [28]
+        g = int(gs[0])
+    if GN.goto(win, g):
+        time.sleep(2.0)
+        pyautogui.press("y")                  # death stopped the auto hunting: start it again
+        log("other character: auto hunting started on ground %d (Y)" % g)
+        time.sleep(3.0)
+    else:
+        log("other character: could not walk to ground %d" % g)
+    revive.switch_character(win, log)         # back to the original character
+    GUARD_QUIET_UNTIL[0] = time.time() + 20
+    return True
 
 
 def pick_return_ground(cfg):
@@ -167,6 +196,14 @@ def watch(win, seconds, label):
                 return "dead"
         except Exception as e:
             log("death handling failed: %s" % e)
+        try:
+            import revive
+            if hud_present(img) and revive.companion_dead(img):
+                companion_recover(win, CFG)
+                AH["next"] = time.time() + 60
+                continue
+        except Exception as e:
+            log("other character handling failed: %s" % e)
         if time.time() >= AH["next"] and hud_present(img):      # hunting check: the Nine must change while the character hunts
             AH["next"] = time.time() + 60
             rg = nine_range(win)
@@ -492,6 +529,8 @@ def heal_guard(win, cfg, stop):
 
 def run(cfg, grounds, minutes, round_minutes):
     stop = threading.Event()
+    CFG.clear()
+    CFG.update(cfg)
     win0 = find_game_window()
     if win0 is not None and cfg.get("heal_on", True):
         threading.Thread(target=heal_guard, args=(win0, cfg, stop), daemon=True).start()

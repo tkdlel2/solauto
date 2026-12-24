@@ -85,3 +85,28 @@ def recover(win, log):
     except Exception as e:
         log("restore failed: %s" % e)
     return True
+
+
+# ---- the second character of the account (the small panel under the HUD: "Lv.58 name / 자동 사냥 중 / [전환]")
+REGION = (100, 260, 0, 520)          # y0, y1, x0, x1 of the HUD corner in the normalized picture
+
+
+def _crop_find(img, name, thr):
+    y0, y1, x0, x1 = REGION
+    f = TS.find(img[y0:y1, x0:x1], name, thr)
+    return None if f is None else (f[0] + x0, f[1] + y0, f[2])
+
+
+def companion_dead(img):
+    """The panel shows the red word '사망' (dead) for the other character."""
+    return _crop_find(img, "comp_dead.png", 0.75) is not None
+
+
+def switch_character(win, log):
+    f = _crop_find(shot(win), "comp_switch.png", 0.62)
+    if f is None:
+        log("switch: the switch button was not found")
+        return False
+    click_n(win, f[0], f[1], 4.0)
+    log("switched character")
+    return True

@@ -1,6 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "309baba0cb3148f3d7838deee1cf436b37a0ee1753ac014d6083709bfd16688c",
+  "auto_collect.py": "0f05e3d545ccc140783a636da815e48af90351da77b91d7cd942f878a982de45",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
@@ -15,7 +15,7 @@
   "nav_test.py": "61be725ddfb02f5844e5e0bd04c25a71ad5e55d32593cf4fbc2e0d8172d74044",
   "open_boxes.py": "b75a2b9c55aac8ff8127d4d0c4a72a3d43084fa1508afc1d30e11e2b2a1c14a0",
   "register_all.py": "f6531992445bef569244e990b483f090058ff6755ae8e9a66a979c4c5d94cafb",
-  "revive.py": "b83623500854505dba069e83cb9a192fa7c7bbb7a004fcfb997c14461f983172",
+  "revive.py": "d7dc0e21f4c60d24fb6356f6956add5544183d528ef3fc9d530175d95a43d4b7",
   "round_runner.py": "f53d9aef1b67a7605084d8567ed11d0ee1f8a613ac76fb77d4ac34ede533331e",
   "rr_fix.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
   "sol_gui.py": "5a5c6256bb31ac57f2e10327be8f02760dd6b82347fdfe48c0bcb4dce91d7b46",
@@ -67,6 +67,8 @@
   "gold_digits2/d9_unk370.png": "2d1feac6e243263400cbd81b3f20379eb23bc1f0813bd0bd558af1d02acb2739",
   "shop_tpl/auto_buy.png": "02e52ba9cdbe76e3972859d6b6b404de99e92d9be590fdcc55ad94bb5a468882",
   "shop_tpl/buy.png": "46c3442d19571f92b83f82b2fea45f4e2d58bb59ff0181be2929cfb0c7052013",
+  "shop_tpl/comp_dead.png": "c2dd0bf2e56abcf5bf845bad6755225ce97f24fd5ca4d75c84b3f44a27c6c0e4",
+  "shop_tpl/comp_switch.png": "453855ff78e29a72a451c4dd145ce2d226a71e7358278a7753c6fa38eb66d40e",
   "shop_tpl/confirm_ok.png": "983d3b686f58693fa0c67faca3a951d65c39e47576a1e3d62c45983d39e04353",
   "shop_tpl/death_loss.png": "25c8ea98cfecab4a7f71ae4b189c1e1cab2b70485b1425182dafc855cf6aab3e",
   "shop_tpl/npc_btn.png": "5e1492e1472a9062a1f052bef1c83b1756ce8e4fe9845a621a9d07a7c6fce3bb",
