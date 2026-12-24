@@ -350,6 +350,8 @@ class App:
         self.btn.pack(side="left", fill="x", expand=True)
         tk.Button(f3, text="지금 한 번만", font=("맑은 고딕", 11), height=2,
                   command=self.once).pack(side="left", padx=(8, 0))
+        tk.Button(f3, text="프로그램\n다운로드", font=("맑은 고딕", 10, "bold"), height=2, bg="#1565c0", fg="white",
+                  command=self.manual_download).pack(side="left", padx=(8, 0))
 
         ttk.Label(main, textvariable=self.status, font=("맑은 고딕", 10, "bold")).pack(anchor="w", padx=14)
         self.logbox = tk.Text(main, height=10, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
@@ -498,6 +500,43 @@ class App:
                 return None
             return "restart"
         return None
+
+    def manual_download(self):
+        """Blue button: download every changed program file from GitHub right now and show exactly what happened."""
+        if getattr(self, "_dl_busy", False):
+            return
+        self._dl_busy = True
+        self.set_status("프로그램 다운로드 중...")
+
+        def work():
+            msg, restart = "", False
+            try:
+                url = self.v_url.get().strip() or DEFAULT_UPDATE_URL
+                changed, err = url_check(url)
+                if err:
+                    msg = "다운로드 실패: " + err
+                elif not changed:
+                    msg = "이미 최신입니다 (받을 파일 없음)"
+                else:
+                    done, bad = url_apply(url, changed)
+                    msg = "다운로드 완료: %d개%s" % (len(done), (" / 실패 %d개: %s" % (len(bad), ", ".join(bad[:3]))) if bad else "")
+                    restart = "sol_gui.py" in done
+                    self.ulog("manual download: " + ", ".join(done[:10]) + (" ..." if len(done) > 10 else ""))
+            except Exception as e:
+                msg = "다운로드 실패: %r" % (e,)
+            self._dl_busy = False
+
+            def fin():
+                self.set_status(msg)
+                self.ulog("manual download: " + msg)
+                if restart:
+                    if FROZEN and not self.running and not self.test_busy:
+                        self.status.set("조작창이 업데이트돼서 다시 켜는 중...")
+                        self.restart_app(resume_loop=False)
+                    else:
+                        self.set_status(msg + " - 프로그램을 껐다 켜 주세요")
+            self.root.after(0, fin)
+        threading.Thread(target=work, daemon=True).start()
 
     def restart_app(self, resume_loop=False, deadline=None, exe=None):
         """Start a fresh copy of this program, then close this one."""
