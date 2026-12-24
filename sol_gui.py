@@ -249,6 +249,8 @@ class App:
         self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct70", 70)))
         self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
         self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
+        _rg = [x for x in str(s.get("return_grounds", "28, 29, 31")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
+        self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
         self.v_sub_ground = tk.StringVar(value=str(s.get("sub_ground", "50")))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
         self.test_busy = False
@@ -631,8 +633,12 @@ class App:
         ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIGH).pack(side="left")
         ttk.Label(hf, text="번 누르기", font=BIGH).pack(side="left")
         rg = ttk.Frame(ph); rg.pack(anchor="w", padx=14, pady=6)
-        ttk.Label(rg, text="귀환 뒤 돌아갈 사냥터 번호 (1~60, 쉼표로 구분, 이 중 하나를 랜덤으로 고름):", font=BIGH).pack(anchor="w")
-        ttk.Entry(rg, textvariable=self.v_ret_grounds, width=34, font=BIGH).pack(anchor="w", pady=2)
+        ttk.Label(rg, text="귀환 뒤 돌아갈 사냥터 번호 (1~60, 월드맵 목록 번호):", font=BIGH).pack(anchor="w")
+        rrow = ttk.Frame(rg); rrow.pack(anchor="w", pady=2)
+        for i, var in enumerate(self.v_ret_slots):
+            ttk.Label(rrow, text="%d번째" % (i + 1), font=BIGH).pack(side="left", padx=(0 if i == 0 else 10, 2))
+            ttk.Entry(rrow, textvariable=var, width=4, font=BIGH, justify="center").pack(side="left")
+        ttk.Label(rg, text="번호만 적으세요 (빈 칸은 쓰지 않아요). 적힌 번호 중 하나를 랜덤으로 골라 이동합니다.", font=("Malgun Gothic", 9), foreground="#555").pack(anchor="w")
         sg = ttk.Frame(ph); sg.pack(anchor="w", padx=14, pady=6)
         ttk.Label(sg, text="두 번째 캐릭터(전환 버튼의 캐릭터)가 죽었다 살아난 뒤 갈 사냥터 번호 (1~60, 월드맵 목록 번호):", font=BIGH).pack(anchor="w")
         ttk.Entry(sg, textvariable=self.v_sub_ground, width=8, font=BIGH).pack(anchor="w", pady=2)
@@ -915,6 +921,12 @@ class App:
         return lo, hi
 
     def save(self):
+        nums = []
+        for v in self.v_ret_slots:
+            t = "".join(ch for ch in v.get() if ch.isdigit())
+            if t and 1 <= int(t) <= 60 and t not in nums:
+                nums.append(str(int(t)))
+        self.v_ret_grounds.set(", ".join(nums))
         lo, hi = self.numbers()
         try:
             with open(UI_SETTINGS, "w", encoding="utf-8") as f:
