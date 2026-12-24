@@ -84,6 +84,12 @@ def recover(win, log):
         restore_penalty(win, log)
     except Exception as e:
         log("restore failed: %s" % e)
+    # revived somewhere that may not be a town: always press the return scroll (F5) several times, then wait for the cast
+    for _ in range(3):
+        pyautogui.press("f5")
+        time.sleep(0.4)
+    log("return scroll (F5) pressed after the restore")
+    time.sleep(20.0)
     return True
 
 
