@@ -534,8 +534,20 @@ def heal_guard(win, cfg, stop):
                 pyautogui.press("f5")
                 time.sleep(0.25)
             last = time.time()
-            RETURNED.set()
             log("HP %d%% -> return scroll (F5) x%d" % (int(f * 100), presses))
+            # did the return really start? (stun / combat can block the scroll) -> the screen must go to the loading picture
+            went = False
+            t0 = time.time()
+            while time.time() - t0 < 15 and not stop.is_set():
+                time.sleep(0.5)
+                if not hud_present(shot(win)):
+                    went = True
+                    break
+            if went:
+                RETURNED.set()
+            else:
+                log("return did not start within 15 s (stunned / blocked?) -> pressing F5 again")
+                last = time.time() - 2.0
         except BaseException as e:             # also the Delete-key stop exception: the guard just ends
             if isinstance(e, Exception):
                 log("heal guard: %s" % e)
