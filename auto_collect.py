@@ -543,7 +543,7 @@ def heal_guard(win, cfg, stop):
     import autohunt
     pct = max(5, min(95, int(cfg.get("heal_pct", 70)))) / 100.0
     presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
-    log("return guard on: return scroll (F5) x%d right away when HP is below %d%%" % (presses, int(pct * 100)))
+    log("return guard on: HP below %d%% -> mouse click on the return scroll slot right away (F5 only as a backup)" % int(pct * 100))
     last = 0.0
     fails = 0                        # how many return attempts in a row did not start
     hunt_off = False                 # True: the last-resort Y switched the auto hunting off and it is not back on yet
@@ -568,33 +568,26 @@ def heal_guard(win, cfg, stop):
                     last = time.time()
                 continue
             if fails >= 1 and not hunt_off:
-                log("F5 and the mouse click did not start the return (auto hunting cancels it) -> stopping the auto hunting (Y) first")
+                log("the click and F5 did not start the return (auto hunting may cancel it) -> stopping the auto hunting (Y) first")
                 pyautogui.press("y")
                 hunt_off = True
                 time.sleep(0.4)
-            log("HP %d%% -> return scroll (F5) x%d" % (int(f * 100), presses))
-            for _ in range(presses):
-                pyautogui.press("f5")
-                time.sleep(0.4)
+            from fav_cleanup import click_n
+            log("HP %d%% -> clicking the return scroll slot with the mouse" % int(f * 100))
+            click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.1)          # mouse click first (F5 was not reliable)
             last = time.time()
             went = False
-            t0 = time.time()
-            while time.time() - t0 < 20 and not stop.is_set():
-                time.sleep(0.4)
-                if not hud_present(shot(win)):
-                    went = True
-                    break
-            if not went and not stop.is_set():                # F5 did not work: click the scroll in the quick slot with the mouse
-                from fav_cleanup import click_n
-                log("F5 did not start the return -> clicking the return scroll slot with the mouse")
-                for _ in range(2):
-                    click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.6)
+            for step in range(2):
                 t0 = time.time()
-                while time.time() - t0 < 20 and not stop.is_set():
-                    time.sleep(0.4)
+                while time.time() - t0 < 18 and not stop.is_set():     # the cast + loading takes about 14 s: do not interrupt it
+                    time.sleep(0.25)
                     if not hud_present(shot(win)):
                         went = True
                         break
+                if went or stop.is_set() or step == 1:
+                    break
+                log("the click did not start the return -> pressing F5 once")
+                pyautogui.press("f5")
             if went:
                 fails = 0
                 hunt_off = False                              # the town resets it; the hunting loop starts it again
