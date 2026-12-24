@@ -289,6 +289,11 @@ class App:
         pad = {"padx": 14, "pady": 5}
         self.nb = ttk.Notebook(root)
         self.nb.pack(fill="both", expand=True)
+        self.mini = None
+        topbar = tk.Frame(root)
+        topbar.pack(fill="x", before=self.nb)
+        tk.Button(topbar, text="▼ 작게 (시작·중지만 보이는 작은 창으로)", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white",
+                  command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
         main = ttk.Frame(self.nb)
         self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
@@ -442,6 +447,51 @@ class App:
         except Exception:
             pass
         self.root.after(300000, self.idle_update)
+
+    def go_mini(self):
+        """Hide the big window and show a small always-on-top bar: start / start here / stop / status / back to big."""
+        try:
+            self.root.update_idletasks()
+            x, y = self.root.winfo_x(), self.root.winfo_y()
+            if self.mini is None or not self.mini.winfo_exists():
+                m = tk.Toplevel(self.root)
+                m.title("솔 자동화 (작게)")
+                m.attributes("-topmost", True)
+                m.resizable(False, False)
+                bf = tk.Frame(m)
+                bf.pack(fill="x", padx=4, pady=(4, 2))
+                tk.Button(bf, text="▶ 시작", font=("맑은 고딕", 10, "bold"), bg="#2e7d32", fg="white", width=8,
+                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", padx=2)
+                tk.Button(bf, text="▶ 여기서 시작", font=("맑은 고딕", 10, "bold"), bg="#1565c0", fg="white", width=11,
+                          command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=2)
+                tk.Button(bf, text="■ 중지", font=("맑은 고딕", 10, "bold"), bg="#c62828", fg="white", width=8,
+                          command=self.stop_now).pack(side="left", padx=2)
+                tk.Button(bf, text="▲ 크게", font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white", width=8,
+                          command=self.go_big).pack(side="left", padx=2)
+                tk.Label(m, textvariable=self.status, font=("맑은 고딕", 9), anchor="w", justify="left",
+                         wraplength=400).pack(fill="x", padx=8, pady=(0, 4))
+                m.protocol("WM_DELETE_WINDOW", self.go_big)
+                self.mini = m
+            self.mini.geometry("+%d+%d" % (x, y))
+            self.mini.deiconify()
+            self.root.withdraw()
+        except Exception as e:
+            self.status.set("작게 보기 실패: %s" % e)
+            try:
+                self.root.deiconify()
+            except Exception:
+                pass
+
+    def go_big(self):
+        try:
+            if self.mini is not None and self.mini.winfo_exists():
+                x, y = self.mini.winfo_x(), self.mini.winfo_y()
+                self.mini.withdraw()
+                self.root.geometry("+%d+%d" % (x, y))
+            self.root.deiconify()
+            self.root.lift()
+        except Exception:
+            pass
 
     def work_area(self):
         """Usable area of the main screen (excludes the taskbar, wherever it is). Falls back to the full screen."""
