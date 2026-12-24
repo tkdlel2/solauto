@@ -1,6 +1,7 @@
 {
  "files": {
-  "auto_collect.py": "0f05e3d545ccc140783a636da815e48af90351da77b91d7cd942f878a982de45",
+  "auto_collect.py": "5ae333abc7dd26234e44d0e242c97a6a07ffbe434414002bfa83263b3855d39b",
+  "autohunt.py": "0997b617d6dc719f9b41a37bbaf6e5cdb3872157ae4f465c1fffc1a6c894440f",
   "bot.py": "e6588b89759421640b9b1a7de5938093e13bfa4fa84f5cf1b108d83e3a4eef5e",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
   "dismantle_once.py": "c433c776092ceb061c83f1be901eadb290f5d03a0cabdfc235e88253ac85a192",
@@ -71,6 +72,7 @@
   "shop_tpl/comp_switch.png": "453855ff78e29a72a451c4dd145ce2d226a71e7358278a7753c6fa38eb66d40e",
   "shop_tpl/confirm_ok.png": "983d3b686f58693fa0c67faca3a951d65c39e47576a1e3d62c45983d39e04353",
   "shop_tpl/death_loss.png": "25c8ea98cfecab4a7f71ae4b189c1e1cab2b70485b1425182dafc855cf6aab3e",
+  "shop_tpl/hunt_on.png": "92427115ded8c4f90a2d73cd3c7de163ca17b1b8f47839909812bfa5944b9f55",
   "shop_tpl/npc_btn.png": "5e1492e1472a9062a1f052bef1c83b1756ce8e4fe9845a621a9d07a7c6fce3bb",
   "shop_tpl/npc_row1.png": "105dd9f81a7d12f148727e28a9898b74c40321fca75d17f2513ec6978855eea8",
   "shop_tpl/npc_title.png": "c179bd55ada84d21f2f8b10bcef76c72cf43c4b68469c5c12369af7eeeaaa69c",

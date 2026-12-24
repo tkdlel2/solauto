@@ -158,8 +158,9 @@ def companion_recover(win, cfg):
         g = int(gs[0])
     if GN.goto(win, g):
         time.sleep(2.0)
-        pyautogui.press("y")                  # death stopped the auto hunting: start it again
-        log("other character: auto hunting started on ground %d (Y)" % g)
+        import autohunt                      # death stopped the auto hunting: start it again (Y + banner check)
+        autohunt.start(win, log)
+        log("other character: auto hunting started on ground %d" % g)
         time.sleep(3.0)
     else:
         log("other character: could not walk to ground %d" % g)
@@ -211,8 +212,9 @@ def watch(win, seconds, label):
                 AH["same"] = AH["same"] + 1 if rg == AH["last"] else 0
                 AH["last"] = rg
                 if AH["same"] >= 2:                              # same Nine for ~2 minutes -> auto hunting (Y) is probably off
-                    log("Nine unchanged for 2 minutes (%s) -> pressing Y (auto hunting toggle)" % (rg,))
-                    pyautogui.press("y")
+                    log("Nine unchanged for 2 minutes (%s) -> making sure auto hunting is ON (Y)" % (rg,))
+                    import autohunt
+                    autohunt.start(win, log)
                     AH["same"] = 0
                     AH["last"] = None
             img = shot(win)
