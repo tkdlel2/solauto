@@ -489,7 +489,6 @@ class App:
             if self.mini is None or not self.mini.winfo_exists():
                 m = tk.Toplevel(self.root)
                 m.title("솔 자동화 (작게)")
-                m.attributes("-topmost", True)
                 m.resizable(False, False)
                 bf = tk.Frame(m)
                 bf.pack(fill="x", padx=6, pady=(6, 2))
