@@ -144,10 +144,27 @@ def close_bag(win):
         click_n(win, CLOSE_X[0], CLOSE_X[1], 1.0)
 
 
+LAST_FULL = False          # True when the bag's slot counter (top right, e.g. 100/100) is red = every slot is used
+
+
+def bag_full(img):
+    """The slot counter 'N/100' above the item grid turns red when the bag is full."""
+    try:
+        r = img[124:152, 1100:1190].astype(int)
+        b, g, rr = r[:, :, 0], r[:, :, 1], r[:, :, 2]
+        return int(((rr > 120) & (rr - g > 50) & (rr - b > 50)).sum()) >= 40
+    except Exception:
+        return False
+
+
 def weight_now(win):
-    """Opens the bag, reads the weight, closes the bag. None when unreadable."""
+    """Opens the bag, reads the weight (and whether all slots are used -> LAST_FULL), closes the bag. None when unreadable."""
+    global LAST_FULL
     img = open_bag(win)
     w = read(img)
+    LAST_FULL = bag_full(img)
+    if LAST_FULL:
+        log("bag slots are full (counter is red)")
     close_bag(win)
     return w
 

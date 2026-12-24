@@ -369,7 +369,7 @@ def farm_money(win, cfg):
                 w = WT.weight_now(win)
             except Exception:
                 w = None
-            heavy = w is not None and w >= WEIGHT_LIMIT
+            heavy = (w is not None and w >= WEIGHT_LIMIT) or bool(getattr(WT, "LAST_FULL", False))
             if heavy or time.time() - last_round >= 180:
                 log("money ground %d: %s round (%s)" % (g, "dismantle-only" if dis_only else "full", "weight" if heavy else "interval"))
                 rr = RR.run_round(win, fcfg)
@@ -439,6 +439,8 @@ def hunt_ground(win, g, minutes, round_minutes, cfg, state):
             log("bag weight %.2f%%" % w)
             if w >= WEIGHT_LIMIT:
                 why = "weight %.0f%% >= %d%%" % (w, WEIGHT_LIMIT)
+        if why is None and getattr(WT, "LAST_FULL", False):
+            why = "bag slots full"
         if why is None:
             rn = nine_range(win)
             nn = rn[1] if rn else None
@@ -673,7 +675,7 @@ def hunt_only(cfg):
                 w = WT.weight_now(win)
             except Exception:
                 w = None
-            heavy = w is not None and w >= WEIGHT_LIMIT
+            heavy = (w is not None and w >= WEIGHT_LIMIT) or bool(getattr(WT, "LAST_FULL", False))
             if heavy or time.time() - last_round >= interval:
                 log("hunt only: dismantle round (%s)" % ("weight" if heavy else "interval"))
                 if RR.run_round(win, fcfg) == "stop":

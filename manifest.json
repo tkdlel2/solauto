@@ -1,6 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "42f26c6e3c72c701ded8f1c3873dc87ad2c66949a9af7fcc482bd6ad497894fd",
+  "auto_collect.py": "351347c0dcde8a65ae9142befc8ef5be5b8d130702a4b9c3e79774d7705a2152",
   "autohunt.py": "0997b617d6dc719f9b41a37bbaf6e5cdb3872157ae4f465c1fffc1a6c894440f",
   "bot.py": "62be1625aaf66cef60a2a95aa20921e301ee059bcba17628eda2647003f77d52",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
@@ -23,7 +23,7 @@
   "sol_gui.py": "ac9c0bb7c105716cfe0c45aed52022cc50105c87c2582b5712d786ba46e1067a",
   "town_shop.py": "606c9615fd80a61b025a977d39a60c49c5393d50ae7bdc3cda2ac803ba108042",
   "updater.py": "f11d541b4f34549593f3c052d7a5903a2b2b3248cf28deec566910ee889006d0",
-  "weight.py": "ceb00d5407c215de408e3413c377e37c33ea244533e5ec0f597bf3f0c5e80369",
+  "weight.py": "da6ab43ec82b334031a50b5f3fb5b9ef8a73299b9f6e3198e9e27ff08ad502a0",
   "box_tpl/dlg_icon.png": "c971f14c384ae5afc195f027d2f70c2458fcbb852dfd7fd995512298fff85d3a",
   "box_tpl/enh_empty.png": "3022f266d0757e94c45a834a61d7a67725182ae1f56dce039958a0d219130929",
   "box_tpl/q_glyph.png": "82e2ca03541a64d350c580ccfdd97b731b9a1fb11441acc63ec0ebbeb8ba0ad0",
