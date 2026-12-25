@@ -173,6 +173,10 @@ def companion_recover(win, cfg):
     if not revive.switch_character(win, log):
         return False
     time.sleep(3.0)
+    try:
+        revive.learn_other(win, log)
+    except Exception:
+        pass
     for k in range(2):                                    # accuracy first: make sure it really IS the other character now
         m = revive.is_main(shot(win))
         if m is not True:

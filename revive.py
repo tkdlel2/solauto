@@ -138,9 +138,11 @@ def switch_character(win, log):
     return True
 
 
-# ---- which character is the MAIN one? (the picture of the class emblem + level circle in the HUD corner)
-MAIN_FILE = "main_id.png"
-MAIN_BOX = (12, 72, 20, 94)          # y0, y1, x0, x1 in the normalized picture
+# ---- which character is the MAIN one?  The companion panel under the HUD shows the NAME of the OTHER character:
+#      main in front -> it shows the sub's name, sub in front -> it shows the main's name. (Not the level: it changes.)
+MAIN_FILE = "main_front.png"         # the panel name as it looks while the MAIN character is in front
+OTHER_FILE = "sub_front.png"         # the panel name as it looks while the SUB character is in front
+MAIN_BOX = (170, 190, 158, 206)      # y0, y1, x0, x1 in the normalized picture (the name text only, not "Lv.xx")
 
 
 def _main_crop(img):
@@ -148,33 +150,72 @@ def _main_crop(img):
     return cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
 
 
+def _score(c, path):
+    t = cv2.imread(path, cv2.IMREAD_GRAYSCALE) if os.path.exists(path) else None
+    if t is None or c.shape != t.shape or float(c.std()) < 3.0 or float(t.std()) < 3.0:
+        return None
+    return float(cv2.matchTemplate(c, t, cv2.TM_CCOEFF_NORMED).max())
+
+
 def learn_main(win, log, force=False):
-    """Remember how the main character looks (done once; the hunt tab has a button to do it again)."""
+    """The character in front NOW is the main one: remember what the panel name looks like (button on the hunt tab)."""
     if os.path.exists(MAIN_FILE) and not force:
         return False
     img = shot(win)
-    cv2.imwrite(MAIN_FILE, _main_crop(img))
-    log("main character picture saved (%s)" % MAIN_FILE)
+    c = _main_crop(img)
+    if float(c.std()) < 3.0:
+        log("main character: the companion panel text was not visible -> not learned")
+        return False
+    cv2.imwrite(MAIN_FILE, c)
+    if force and os.path.exists(OTHER_FILE):
+        os.remove(OTHER_FILE)                         # the sub's picture must be learned again
+    log("main character learned (%s)" % MAIN_FILE)
+    return True
+
+
+def learn_other(win, log):
+    """Call while the SUB character is in front (after a switch): remember its panel name picture too."""
+    if os.path.exists(OTHER_FILE):
+        return False
+    c = _main_crop(shot(win))
+    m = _score(c, MAIN_FILE)
+    if float(c.std()) < 3.0 or m is None or m >= 0.6:
+        return False                                  # not a different name -> do not learn
+    cv2.imwrite(OTHER_FILE, c)
+    log("the other (sub) character learned (%s)" % OTHER_FILE)
     return True
 
 
 def is_main(img):
-    """True / False, or None when it cannot be told (not learned yet)."""
-    t = cv2.imread(MAIN_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MAIN_FILE) else None
-    if t is None:
-        return None
+    """True = main in front, False = sub in front, None = cannot be told (do not switch anything)."""
     c = _main_crop(img)
-    if c.shape != t.shape:
+    m = _score(c, MAIN_FILE)
+    o = _score(c, OTHER_FILE)
+    if m is None:
         return None
-    res = cv2.matchTemplate(c, t, cv2.TM_CCOEFF_NORMED)
-    return float(res.max()) >= 0.7
+    if m >= 0.6 and (o is None or m > o):
+        return True
+    if o is not None and o >= 0.6 and o > m:
+        return False
+    return None
 
 
 def ensure_main(win, log, hud_ok):
-    """The MAIN character must be the one that is in front: switch back (up to 3 tries) when the other one is."""
+    """The MAIN character must be the one in front: switch back (up to 3 tries) when the sub is."""
     img = shot(win)
     if not hud_ok(img):
         return True
+    if not os.path.exists(OTHER_FILE) and is_main(img) is True:
+        # learn what the sub looks like once: switch over, take its picture, switch back
+        if switch_character(win, log):
+            time.sleep(2.5)
+            learn_other(win, log)
+            for _ in range(2):
+                if is_main(shot(win)) is True:
+                    break
+                if switch_character(win, log):
+                    time.sleep(2.5)
+        img = shot(win)
     m = is_main(img)
     if m is None or m:
         return True
@@ -183,9 +224,9 @@ def ensure_main(win, log, hud_ok):
         if not switch_character(win, log):
             time.sleep(3.0)
             continue
-        time.sleep(2.0)
+        time.sleep(2.5)
         m = is_main(shot(win))
-        if m is None or m:
+        if m is True:
             log("main character is in front again")
             return True
     log("could not get the main character back in front")
