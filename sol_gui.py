@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "7"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "8"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -687,6 +687,7 @@ class App:
         d, self.resume = self.resume, None
         if d and d.get("hunt") and not self.running:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
+            self.ulog("START REASON: the program was restarted by an update while a hunt ran -> continuing it (%s)" % d.get("hunt"))
             self.run_test(self.tlog_h, self._job_hunt, d.get("hunt"))
             return
         if d and d.get("loop") and not self.running:
@@ -1221,6 +1222,7 @@ class App:
         self.status.set("시험 작업이 끝났어요")
         rh, self._rehunt = self._rehunt, None
         if rh and not self._user_stop:
+            self.ulog("START REASON: the job code was updated -> restarting the hunting job (%s)" % rh)
             self.root.after(2500, lambda: self.run_test(self.tlog_h, self._job_hunt, rh))
 
     def _job_fav(self, dry):
@@ -1535,6 +1537,7 @@ class App:
             cur = self.nb.tab(self.nb.select(), "text")
         except Exception:
             cur = ""
+        self.ulog("START REASON: the Insert key was pressed (tab: %s)" % cur)
         if "귀환" in cur:
             self.run_test(self.tlog_h, self._job_hunt, "run")
         else:
