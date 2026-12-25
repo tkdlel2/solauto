@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "12"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "13"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -569,6 +569,14 @@ class App:
             txt = "\n".join(parts)
             lines = txt.splitlines()
             txt = "\n".join(lines[-400:])
+            try:                                    # also the program's own record (why a job started, updates, boot ...)
+                with open(LOG, "r", encoding="utf-8", errors="replace") as f:
+                    rec = [l.rstrip() for l in f.read().splitlines() if "START REASON" in l or "boot:" in l or "auto update" in l
+                           or "Insert" in l or "sub check" in l][-40:]
+                if rec:
+                    txt += "\n\n=== 프로그램 기록 (시작 이유 등) ===\n" + "\n".join(rec)
+            except Exception:
+                pass
             if not txt:
                 self.status.set("복사할 로그가 없어요")
                 return
@@ -1724,8 +1732,15 @@ class App:
                 was_down = down
                 ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
                 if ins and not was_ins and not self.running and not self.test_busy:
-                    self.set_status("Insert 키 눌림 - 이어서 시작")
-                    self.root.after(0, self.insert_pressed)
+                    now = time.time()
+                    # a single stray key event must not start anything: Insert has to be pressed TWICE within 1.5 s
+                    if now - getattr(self, "_ins_last", 0) <= 1.5:
+                        self._ins_last = 0
+                        self.set_status("Insert 두 번 눌림 - 이어서 시작")
+                        self.root.after(0, self.insert_pressed)
+                    else:
+                        self._ins_last = now
+                        self.set_status("Insert 한 번 눌림 - 시작하려면 1.5초 안에 한 번 더 누르세요")
                 was_ins = ins
             except Exception:
                 pass
