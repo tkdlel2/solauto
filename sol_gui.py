@@ -111,11 +111,12 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "13"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "14"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
 LAST_JOB_FILE = os.path.join(BASE, "last_job.json")          # what was running (removed when the user pressed stop)
+NO_INSERT_FILE = os.path.join(BASE, "no_insert.txt")           # exists = the Insert key does not start anything
 NO_AUTOSTART_FILE = os.path.join(BASE, "no_autostart.txt")   # exists = Windows start-up launch switched off
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
@@ -294,6 +295,11 @@ class _UiWriter:
 class App:
     def __init__(self, root):
         self.root = root
+        for cls in ("Button", "Checkbutton", "Radiobutton"):      # Space / Enter must never "press" a button by itself
+            try:
+                root.option_add("*%s.takefocus" % cls, 0)
+            except Exception:
+                pass
         root.title("솔 인챈트 자동화")
         root.geometry("780x1130")
         root.resizable(False, False)
@@ -355,6 +361,9 @@ class App:
                   height=2, command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
         tk.Button(topbar, text="📋 로그 복사", font=("맑은 고딕", 13, "bold"), bg="#ef6c00", fg="white",
                   height=2, command=self.copy_log).pack(side="left", padx=4, pady=3)
+        self.v_ins = tk.BooleanVar(value=not os.path.exists(NO_INSERT_FILE))
+        tk.Checkbutton(topbar, text="Insert 키로\n시작", variable=self.v_ins, command=self.toggle_ins,
+                       font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
         self.v_boot = tk.BooleanVar(value=not os.path.exists(NO_AUTOSTART_FILE))
         tk.Checkbutton(topbar, text="윈도우 켜질 때\n자동 실행", variable=self.v_boot, command=self.toggle_boot,
                        font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
@@ -897,6 +906,17 @@ class App:
             self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
             self.start(loop=True)
 
+    def toggle_ins(self):
+        try:
+            if self.v_ins.get():
+                if os.path.exists(NO_INSERT_FILE):
+                    os.remove(NO_INSERT_FILE)
+            else:
+                open(NO_INSERT_FILE, "w").write("off")
+        except Exception:
+            pass
+        self.status.set("Insert 키로 시작: " + ("켬 (두 번 누르기)" if self.v_ins.get() else "끔"))
+
     def toggle_boot(self):
         on = bool(self.v_boot.get())
         try:
@@ -1383,10 +1403,27 @@ class App:
         self.v_fav_real.set(False)
         self.run_test(self.tlog1, self._job_fav, False)
 
+    def _who_started(self, what):
+        """Write WHO started a job (call chain + key states) to the program record: finds mysterious auto starts."""
+        try:
+            import traceback
+            import ctypes
+            st = ctypes.windll.user32.GetAsyncKeyState
+            keys = "Insert=%d Space=%d O=%d Enter=%d" % tuple(int(bool(st(k) & 0x8000)) for k in (0x2D, 0x20, 0x4F, 0x0D))
+            chain = " <- ".join(f.name for f in reversed(traceback.extract_stack(limit=7)[:-1]))
+            try:
+                foc = str(self.root.focus_get())
+            except Exception:
+                foc = "?"
+            self.ulog("JOB START (%s) via: %s | keys now: %s | focus: %s" % (what, chain, keys, foc))
+        except Exception:
+            pass
+
     def run_test(self, box, fn, arg):
         if self.running or self.test_busy:
             self.status.set("다른 작업이 돌고 있어요. 끝난 뒤에 눌러 주세요")
             return
+        self._who_started("run_test %s" % getattr(fn, "__name__", fn))
         self.test_busy = True
         self._user_stop = False
         self.hunt_mode = None
@@ -1597,6 +1634,7 @@ class App:
         if not (self.v_collect.get() or self.v_dismantle.get()):
             self.status.set("수집이나 분해 중 하나는 체크해야 해요")
             return
+        self._who_started("start loop=%s" % loop)
         self.save()
         if self.do_update(resume_loop=loop):
             return                                  # the program restarts itself after an update of this window
@@ -1731,7 +1769,7 @@ class App:
                         pass
                 was_down = down
                 ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
-                if ins and not was_ins and not self.running and not self.test_busy:
+                if ins and not was_ins and not self.running and not self.test_busy and not os.path.exists(NO_INSERT_FILE):
                     now = time.time()
                     # a single stray key event must not start anything: Insert has to be pressed TWICE within 1.5 s
                     if now - getattr(self, "_ins_last", 0) <= 1.5:
