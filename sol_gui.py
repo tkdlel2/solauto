@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "15"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "16"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -295,6 +295,29 @@ class _UiWriter:
 class App:
     def __init__(self, root):
         self.root = root
+        # ttk buttons keep the keyboard focus after a click and then Space / Enter "press" them again: take the focus away
+        def _drop_focus(e):
+            try:
+                e.widget.winfo_toplevel().focus_set()
+            except Exception:
+                pass
+        for cls in ("TButton", "TCheckbutton", "TRadiobutton", "Button", "Checkbutton", "Radiobutton"):
+            try:
+                root.bind_class(cls, "<ButtonRelease-1>", _drop_focus, add="+")
+            except Exception:
+                pass
+
+        def _nofocus(w):
+            try:
+                if w.winfo_class() in ("TButton", "TCheckbutton", "TRadiobutton", "Button", "Checkbutton", "Radiobutton"):
+                    w.configure(takefocus=0)
+            except Exception:
+                pass
+            for c in w.winfo_children():
+                _nofocus(c)
+        self._nofocus_all = lambda: _nofocus(root)
+        root.after(1500, self._nofocus_all)
+        root.after(6000, self._nofocus_all)
         for cls in ("Button", "Checkbutton", "Radiobutton"):      # Space / Enter must never "press" a button by itself
             try:
                 root.option_add("*%s.takefocus" % cls, 0)
