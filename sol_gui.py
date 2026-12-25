@@ -79,10 +79,39 @@ def _install_stop_hooks():
 
 _install_stop_hooks()
 
+
+def _install_sleep_hook():
+    """time.sleep inside job threads (name starts with "job") is cut into 0.2 s pieces and raises StopNow as soon as
+    Delete / stop was pressed - so even long waits (18-25 s loading waits) end at once."""
+    orig = time.sleep
+    if getattr(orig, "_solauto_wrapped", False):
+        return
+
+    def sleep(sec):
+        try:
+            job = threading.current_thread().name.startswith("job")
+        except Exception:
+            job = False
+        if not job:
+            return orig(sec)
+        end = time.time() + float(sec)
+        while True:
+            if STOP_FLAG.is_set():
+                raise StopNow()
+            left = end - time.time()
+            if left <= 0:
+                return
+            orig(min(0.2, left))
+    sleep._solauto_wrapped = True
+    time.sleep = sleep
+
+
+_install_sleep_hook()
+
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "6"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "7"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -660,13 +689,6 @@ class App:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
             self.run_test(self.tlog_h, self._job_hunt, d.get("hunt"))
             return
-        if d and "v" not in d and not d.get("loop") and not d.get("hunt") and not self.running:
-            # restarted by an OLD version's idle update (it only updates when its job has ended, and never resumes it):
-            # continue the hunting job here (Delete / stop button stops it)
-            self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다 (옛 버전에서 넘어옴)")
-            self.ulog("resume: restarted by an old version -> starting the hunting job")
-            self.run_test(self.tlog_h, self._job_hunt, "run")
-            return
         if d and d.get("loop") and not self.running:
             self._deadline_override = d.get("deadline")
             self.status.set("업데이트 후 다시 켜졌어요 - 이어서 시작합니다")
@@ -1077,13 +1099,14 @@ class App:
             keyfocus.release_topmost()
         except Exception:
             pass
-        if self.running:
+        alive = [t for t in threading.enumerate() if t.name.startswith("job")]
+        if self.running or alive:
             self._user_stop = True
             self._rehunt = None
             forget_last_job()
             STOP_FLAG.set()
             self.stop_event.set()
-            self.status.set("멈추는 중...")
+            self.status.set("모두 멈추는 중...")
 
     def _job_auto(self, mode):
         reload_all()
@@ -1169,7 +1192,7 @@ class App:
         box.delete("1.0", "end")
         box.config(state="disabled")
         self.status.set("시험 작업 진행 중... (멈추려면 Delete)")
-        threading.Thread(target=self._test_thread, args=(box, fn, arg), daemon=True).start()
+        threading.Thread(target=self._test_thread, args=(box, fn, arg), daemon=True, name="job-test").start()
 
     def _test_thread(self, box, fn, arg):
         old = sys.stdout
@@ -1373,7 +1396,7 @@ class App:
         STOP_FLAG.clear()
         self.running = True
         self.btn.config(text="정지", bg="#c62828", state="normal")
-        self.thread = threading.Thread(target=self.worker, args=(loop,), daemon=True)
+        self.thread = threading.Thread(target=self.worker, args=(loop,), daemon=True, name="job-main")
         self.thread.start()
 
     def finish(self):
@@ -1482,13 +1505,15 @@ class App:
         while True:
             try:
                 down = bool(get_state(0x2E) & 0x8000)         # VK_DELETE
-                if down and not was_down and self.running:
-                    self._user_stop = True
-                    self._rehunt = None
-                    forget_last_job()
-                    STOP_FLAG.set()
-                    self.stop_event.set()
-                    self.set_status("Delete 키 눌림 - 멈추는 중...")
+                if down and not was_down:
+                    alive = [t for t in threading.enumerate() if t.name.startswith("job")]
+                    if self.running or alive:             # also stops left-over job / guard threads
+                        self._user_stop = True
+                        self._rehunt = None
+                        forget_last_job()
+                        STOP_FLAG.set()
+                        self.stop_event.set()
+                        self.set_status("Delete 키 눌림 - 모두 멈추는 중...")
                     try:
                         import keyfocus
                         keyfocus.release_topmost()

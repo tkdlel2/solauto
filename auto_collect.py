@@ -657,7 +657,7 @@ def run(cfg, grounds, minutes, round_minutes):
     CFG.update(cfg)
     win0 = find_game_window()
     if win0 is not None and cfg.get("heal_on", True):
-        threading.Thread(target=heal_guard, args=(win0, cfg, stop), daemon=True).start()
+        threading.Thread(target=heal_guard, args=(win0, cfg, stop), daemon=True, name="job-heal").start()
     try:
         return _run_inner(cfg, grounds, minutes, round_minutes)
     finally:
@@ -756,7 +756,7 @@ def hunt_only(cfg):
     except Exception as e:
         log("main character check failed: %s" % e)
     if cfg.get("heal_on", True):
-        threading.Thread(target=heal_guard, args=(win, cfg, stop), daemon=True).start()
+        threading.Thread(target=heal_guard, args=(win, cfg, stop), daemon=True, name="job-heal").start()
     gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
     if not gs:
         gs = [39]
