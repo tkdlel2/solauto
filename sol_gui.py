@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "10"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "12"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -337,6 +337,7 @@ class App:
         self.hunt_mode = None                      # "run" / "here" while a hunt-only job runs
         self._user_stop = False                    # the user pressed stop / Delete
         self._rehunt = None                        # an update replaced job code: restart the job with this mode
+        self._sub_wait = None                      # {"mode", "until"}: paused on purpose so the user can check the sub character
         self.resume = self.read_resume()
         self.pos = s.get("pos", "")
         self.running = False
@@ -485,6 +486,9 @@ class App:
         """Every 5 minutes while NOTHING is running: fetch updates and restart by itself if this window changed.
         (While a round / test runs nothing is touched; the loop checks between its rounds.)"""
         try:
+            if self._sub_wait:                          # paused on purpose for the sub-character check: do not restart now
+                self.root.after(5 * 60 * 1000, self.idle_update)
+                return
             if time.time() - self.t0 > 600:
                 self.restart_n = 0                      # the last restart worked: allow the next update to restart again
             hm = getattr(self, "hunt_mode", None)
@@ -612,6 +616,9 @@ class App:
                 for k, (txt, col, cmd) in enumerate(items):
                     tk.Button(bf, text=txt, font=F, bg=col, fg="white", width=13, height=2,
                               command=cmd).grid(row=k // 3, column=k % 3, padx=3, pady=3, sticky="nsew")
+                self.sub_btn = tk.Button(m, text="👁 부캐 확인 (5분 쉬기)", font=("맑은 고딕", 13, "bold"), bg="#1565c0", fg="white",
+                                         height=2, command=self.sub_toggle)
+                self.sub_btn.pack(fill="x", padx=9, pady=(0, 4))
                 tk.Label(m, textvariable=self.status, font=("맑은 고딕", 11, "bold"), anchor="w", justify="left",
                          wraplength=520).pack(fill="x", padx=10, pady=(0, 6))
                 tk.Button(m, text="📋 로그 복사", font=("맑은 고딕", 11, "bold"), bg="#ef6c00", fg="white",
@@ -634,6 +641,26 @@ class App:
             if self.mini is None or not self.mini.winfo_exists():
                 return
             run = bool(self.running or self.test_busy)
+            sw = self._sub_wait
+            if sw:
+                left = int(sw["until"] - time.time())
+                if left <= 0:
+                    self.sub_resume()
+                elif left > 3600:
+                    self.banner.config(text="👁 부캐로 전환 중", bg="#1565c0")
+                    self.banner_sub.config(text="작업을 멈추고 전환하고 있어요...", bg="#1565c0")
+                    self.root.after(1000, self.banner_tick)
+                    return
+                else:
+                    self.banner.config(text="👁 부캐 확인 중", bg="#1565c0")
+                    self.banner_sub.config(text="남은 %d:%02d · 끝나면 메인으로 돌아가 사냥을 이어가요" % (left // 60, left % 60), bg="#1565c0")
+                    self.sub_btn.config(text="▶ 지금 복귀 (메인으로)", bg="#2e7d32")
+                    self.root.after(1000, self.banner_tick)
+                    return
+            try:
+                self.sub_btn.config(text="👁 부캐 확인 (5분 쉬기)", bg="#1565c0")
+            except Exception:
+                pass
             hm = getattr(self, "hunt_mode", None)
             name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집"}.get(hm, "수집" if run and not hm else "")
             try:
@@ -700,6 +727,78 @@ class App:
             self.panel_txt.config(text="⚠ 보조 캐릭터가 죽어 있어요", bg="#b71c1c")
         else:
             self.panel_txt.config(text="사망 없음 (정상)", bg="#2e7d32")
+
+    def sub_toggle(self):
+        """One button: pause the hunt, switch to the sub character for 5 minutes so the user can look / do things,
+        then come back to the main character and continue the same hunt (press again = come back right now)."""
+        if self._sub_wait:
+            self.sub_resume()
+            return
+        mode = getattr(self, "hunt_mode", None)
+        if not (self.running or self.test_busy) or not mode:
+            self.status.set("사냥(사냥/여기서 사냥/여기서 수집)이 돌고 있을 때만 쓸 수 있어요")
+            return
+        self._sub_wait = {"mode": mode, "until": time.time() + 24 * 3600}     # real end time is set once the switch is done
+        self._user_stop = True
+        self._rehunt = None
+        STOP_FLAG.set()
+        self.stop_event.set()
+        self.status.set("부캐 확인: 작업을 잠깐 멈추고 부캐로 전환하는 중...")
+        threading.Thread(target=self._sub_switch, name="subcheck", daemon=True).start()
+
+    def _sub_switch(self):
+        sw = self._sub_wait
+        try:
+            t0 = time.time()
+            while (self.running or self.test_busy) and time.time() - t0 < 40:
+                time.sleep(0.3)
+            if self._sub_wait is not sw:
+                return                                          # cancelled (Delete / stop)
+            STOP_FLAG.clear()
+            self.stop_event.clear()
+            from bot import find_game_window
+            import revive
+            win = find_game_window()
+            if win is not None:
+                if revive.switch_character(win, self.ulog):
+                    time.sleep(2.5)
+                    revive.learn_other(win, self.ulog)             # first time: remember how the sub looks
+            if self._sub_wait is sw:
+                sw["until"] = time.time() + 5 * 60
+                self.root.after(0, lambda: self.status.set("부캐 확인 시간이에요 (5분). 끝나면 자동으로 메인으로 돌아가요"))
+        except BaseException as e:
+            self.ulog("sub check failed: %s" % e)
+            if self._sub_wait is sw:
+                sw["until"] = time.time() + 5 * 60
+
+    def sub_resume(self):
+        sw, self._sub_wait = self._sub_wait, None
+        if not sw:
+            return
+        self.status.set("메인으로 돌아가는 중...")
+        threading.Thread(target=self._sub_back, args=(sw,), name="subcheck", daemon=True).start()
+
+    def _sub_back(self, sw):
+        """Main character in front again (if it is not clear which one is in front: one switch), then the same hunt."""
+        try:
+            STOP_FLAG.clear()
+            from bot import find_game_window
+            import revive
+            from PIL import ImageGrab
+            import cv2
+            import numpy as np
+            win = find_game_window()
+            if win is not None:
+                g = ImageGrab.grab(bbox=(win.left, win.top, win.left + win.width, win.top + win.height))
+                n = cv2.resize(cv2.cvtColor(np.array(g), cv2.COLOR_RGB2BGR), (1267, 722))
+                if revive.is_main(n) is not True:
+                    revive.switch_character(win, self.ulog)
+                    time.sleep(2.5)
+        except BaseException as e:
+            self.ulog("sub check: switching back failed: %s" % e)
+        self._user_stop = False
+        self.ulog("START REASON: the sub-character check time ended -> back to the main character and the hunt continues (%s)" % sw["mode"])
+        self.root.after(0, lambda: self.run_test(self.tlog_h, self._job_hunt, sw["mode"]))
 
     def auto_mini(self):
         """A job started: shrink to the small bar by itself (the big window is only for setting things up)."""
@@ -1196,6 +1295,9 @@ class App:
         except Exception:
             pass
         alive = [t for t in threading.enumerate() if t.name.startswith("job")]
+        if self._sub_wait:
+            self._sub_wait = None
+            self.status.set("부캐 확인 대기를 취소했어요")
         if self.running or alive:
             self._user_stop = True
             self._rehunt = None
@@ -1606,6 +1708,7 @@ class App:
                 down = bool(get_state(0x2E) & 0x8000)         # VK_DELETE
                 if down and not was_down:
                     alive = [t for t in threading.enumerate() if t.name.startswith("job")]
+                    self._sub_wait = None
                     if self.running or alive:             # also stops left-over job / guard threads
                         self._user_stop = True
                         self._rehunt = None
