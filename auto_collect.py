@@ -248,10 +248,16 @@ def watch(win, seconds, label):
             if time.time() >= AH.get("align_next", 0):                # keep the game window top-left at its usual size
                 AH["align_next"] = time.time() + 30
                 import bot as _bot
+                if not hasattr(_bot, "align_game"):          # an old bot.py is still loaded in this process: reload it
+                    import importlib
+                    _bot = importlib.reload(_bot)
                 if _bot.align_game(win):
                     img = shot(win)
         except Exception as e:
-            log("window align failed: %s" % e)
+            if not AH.get("align_err"):                      # say it once, not every 30 s
+                AH["align_err"] = True
+                log("window align failed (not repeated): %s" % e)
+            AH["align_next"] = time.time() + 600
         try:
             import revive
             if time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
