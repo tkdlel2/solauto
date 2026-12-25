@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "9"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "10"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -588,6 +588,13 @@ class App:
                 self.banner.pack(fill="x", padx=6, pady=(6, 0))
                 self.banner_sub = tk.Label(m, text="", font=("맑은 고딕", 13, "bold"), bg="#b71c1c", fg="white")
                 self.banner_sub.pack(fill="x", padx=6, pady=(0, 2))
+                self.panel_img = tk.Label(m, bg="#111111")
+                self.panel_img.pack(fill="x", padx=6, pady=(2, 0))
+                self.panel_txt = tk.Label(m, text="캐릭터 화면 확인 중...", font=("맑은 고딕", 14, "bold"), bg="#455a64", fg="white")
+                self.panel_txt.pack(fill="x", padx=6, pady=(0, 2))
+                if not getattr(self, "_panel_on", False):
+                    self._panel_on = True
+                    self.root.after(800, self.panel_tick)
                 if not getattr(self, "_banner_on", False):
                     self._banner_on = True
                     self.root.after(300, self.banner_tick)
@@ -649,6 +656,50 @@ class App:
             self.root.after(1000, self.banner_tick)
         except Exception:
             pass
+
+    def panel_tick(self):
+        """The character panel (name / level / auto hunting) enlarged on the small bar + a dead / alive line."""
+        try:
+            if self.mini is not None and self.mini.winfo_exists() and self.mini.winfo_viewable():
+                self._panel_update()
+        except BaseException:
+            pass
+        try:
+            self.root.after(3000, self.panel_tick)
+        except Exception:
+            pass
+
+    def _panel_update(self):
+        import base64
+        import cv2
+        import numpy as np
+        from PIL import ImageGrab
+        from bot import find_game_window
+        import revive
+        win = find_game_window()
+        if win is None:
+            self.panel_txt.config(text="게임 창을 못 찾았어요", bg="#455a64")
+            return
+        if getattr(win, "isMinimized", False) or win.left < -1000:
+            self.panel_txt.config(text="게임 창이 최소화돼 있어요", bg="#455a64")
+            return
+        if not (self.running or self.test_busy) and not getattr(win, "isActive", False):
+            return                                   # stopped and the game is behind other windows: keep the last picture
+        g = ImageGrab.grab(bbox=(win.left, win.top, win.left + win.width, win.top + win.height))
+        img = cv2.cvtColor(np.array(g), cv2.COLOR_RGB2BGR)
+        n = cv2.resize(img, (1267, 722))
+        crop = n[158:208, 95:500]
+        big = cv2.resize(crop, (610, int(crop.shape[0] * 610 / crop.shape[1])), interpolation=cv2.INTER_CUBIC)
+        ok, png = cv2.imencode(".png", big)
+        if ok:
+            self._panel_photo = tk.PhotoImage(data=base64.b64encode(png.tobytes()))
+            self.panel_img.config(image=self._panel_photo)
+        if revive.dead_screen(n):
+            self.panel_txt.config(text="⚠ 지금 캐릭터가 죽어 있어요", bg="#b71c1c")
+        elif revive.companion_dead(n):
+            self.panel_txt.config(text="⚠ 보조 캐릭터가 죽어 있어요", bg="#b71c1c")
+        else:
+            self.panel_txt.config(text="사망 없음 (정상)", bg="#2e7d32")
 
     def auto_mini(self):
         """A job started: shrink to the small bar by itself (the big window is only for setting things up)."""
