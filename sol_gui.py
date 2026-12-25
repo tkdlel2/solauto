@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "14"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "15"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -915,7 +915,7 @@ class App:
                 open(NO_INSERT_FILE, "w").write("off")
         except Exception:
             pass
-        self.status.set("Insert 키로 시작: " + ("켬 (두 번 누르기)" if self.v_ins.get() else "끔"))
+        self.status.set("Insert 키로 시작: " + ("켬 (한 번 누르기)" if self.v_ins.get() else "끔"))
 
     def toggle_boot(self):
         on = bool(self.v_boot.get())
@@ -1770,15 +1770,8 @@ class App:
                 was_down = down
                 ins = bool(get_state(0x2D) & 0x8000)          # VK_INSERT: start / continue the auto loop
                 if ins and not was_ins and not self.running and not self.test_busy and not os.path.exists(NO_INSERT_FILE):
-                    now = time.time()
-                    # a single stray key event must not start anything: Insert has to be pressed TWICE within 1.5 s
-                    if now - getattr(self, "_ins_last", 0) <= 1.5:
-                        self._ins_last = 0
-                        self.set_status("Insert 두 번 눌림 - 이어서 시작")
-                        self.root.after(0, self.insert_pressed)
-                    else:
-                        self._ins_last = now
-                        self.set_status("Insert 한 번 눌림 - 시작하려면 1.5초 안에 한 번 더 누르세요")
+                    self.set_status("Insert 키 눌림 - 이어서 시작")
+                    self.root.after(0, self.insert_pressed)
                 was_ins = ins
             except Exception:
                 pass
