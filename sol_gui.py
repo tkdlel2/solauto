@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "8"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "9"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -584,6 +584,13 @@ class App:
                 m = tk.Toplevel(self.root)
                 m.title("솔 자동화 (작게)")
                 m.resizable(False, False)
+                self.banner = tk.Label(m, text="■ 정지됨", font=("맑은 고딕", 34, "bold"), bg="#b71c1c", fg="white", pady=6)
+                self.banner.pack(fill="x", padx=6, pady=(6, 0))
+                self.banner_sub = tk.Label(m, text="", font=("맑은 고딕", 13, "bold"), bg="#b71c1c", fg="white")
+                self.banner_sub.pack(fill="x", padx=6, pady=(0, 2))
+                if not getattr(self, "_banner_on", False):
+                    self._banner_on = True
+                    self.root.after(300, self.banner_tick)
                 bf = tk.Frame(m)
                 bf.pack(fill="x", padx=6, pady=(6, 2))
                 F = ("맑은 고딕", 13, "bold")
@@ -613,6 +620,43 @@ class App:
                 self.root.deiconify()
             except Exception:
                 pass
+
+    def banner_tick(self):
+        """Big colour banner on the small bar (readable even in a tiny thumbnail): orange = running, red = stopped."""
+        try:
+            if self.mini is None or not self.mini.winfo_exists():
+                return
+            run = bool(self.running or self.test_busy)
+            hm = getattr(self, "hunt_mode", None)
+            name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집"}.get(hm, "수집" if run and not hm else "")
+            try:
+                age = (time.time() - os.path.getmtime(os.path.join(BASE, "bot_log.txt"))) / 60.0
+            except Exception:
+                age = None
+            if run and age is not None and age > 40:
+                txt, col, sub = "⚠ 반응 없음", "#6a1b9a", "%s 중 · 마지막 기록 %d분 전" % (name or "작업", age)
+            elif run:
+                txt, col = "▶ 돌아가는 중", "#ef6c00"
+                sub = "%s%s" % (name or "작업", (" · 마지막 활동 %d분 전" % age) if age is not None else "")
+            else:
+                txt, col, sub = "■ 정지됨", "#b71c1c", "시작하려면 아래 버튼 (Insert 키도 가능)"
+            for w, t, f in ((self.banner, txt, 34), (self.banner_sub, sub, 13)):
+                w.config(text=t, bg=col)
+            self.banner_sub.config(bg=col)
+        except Exception:
+            pass
+        try:
+            self.root.after(1000, self.banner_tick)
+        except Exception:
+            pass
+
+    def auto_mini(self):
+        """A job started: shrink to the small bar by itself (the big window is only for setting things up)."""
+        try:
+            if self.root.state() == "normal" and (self.mini is None or not self.mini.winfo_viewable()):
+                self.go_mini()
+        except Exception:
+            pass
 
     def go_big(self):
         try:
@@ -1193,6 +1237,7 @@ class App:
         box.delete("1.0", "end")
         box.config(state="disabled")
         self.status.set("시험 작업 진행 중... (멈추려면 Delete)")
+        self.root.after(1500, self.auto_mini)
         threading.Thread(target=self._test_thread, args=(box, fn, arg), daemon=True, name="job-test").start()
 
     def _test_thread(self, box, fn, arg):
@@ -1400,6 +1445,7 @@ class App:
         self.btn.config(text="정지", bg="#c62828", state="normal")
         self.thread = threading.Thread(target=self.worker, args=(loop,), daemon=True, name="job-main")
         self.thread.start()
+        self.root.after(1500, self.auto_mini)
 
     def finish(self):
         try:
