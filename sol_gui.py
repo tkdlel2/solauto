@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "16"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "17"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -354,6 +354,9 @@ class App:
         self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
         _rg = [x for x in str(s.get("return_grounds", "28, 29, 31")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
+        self.v_tour_a = tk.StringVar(value=str(s.get("tour_a", "")))
+        self.v_tour_b = tk.StringVar(value=str(s.get("tour_b", "")))
+        self.v_tour_min = tk.StringVar(value=str(s.get("tour_min", "20")))
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
         _sg = [x for x in str(s.get("sub_ground", "39")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
@@ -702,7 +705,7 @@ class App:
             except Exception:
                 pass
             hm = getattr(self, "hunt_mode", None)
-            name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집"}.get(hm, "수집" if run and not hm else "")
+            name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집", "tour": "순회 수집"}.get(hm, "수집" if run and not hm else "")
             try:
                 age = (time.time() - os.path.getmtime(os.path.join(BASE, "bot_log.txt"))) / 60.0
             except Exception:
@@ -1226,6 +1229,16 @@ class App:
         ttk.Entry(hi_, textvariable=self.v_hunt_hi, width=4, justify="center").pack(side="left", padx=4)
         ttk.Label(hi_, text="분 사이에서 매번 랜덤  (가방 49% 넘으면 바로 분해)", font=("Malgun Gothic", 10)).pack(side="left")
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
+        tr = ttk.Frame(hb)
+        tr.pack(anchor="w", padx=8, pady=(2, 6))
+        ttk.Label(tr, text="순회 수집 (비각인/각인):  사냥터", font=("Malgun Gothic", 10, "bold")).pack(side="left")
+        ttk.Entry(tr, textvariable=self.v_tour_a, width=4, justify="center").pack(side="left", padx=4)
+        ttk.Label(tr, text="번 ~").pack(side="left")
+        ttk.Entry(tr, textvariable=self.v_tour_b, width=4, justify="center").pack(side="left", padx=4)
+        ttk.Label(tr, text="번 순서대로, 한 곳에서").pack(side="left")
+        ttk.Entry(tr, textvariable=self.v_tour_min, width=4, justify="center").pack(side="left", padx=4)
+        ttk.Label(tr, text="분 사냥하며 수집 (14·23번 던전은 건너뜀)").pack(side="left")
+        ttk.Button(tr, text="▶ 순회 수집 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "tour")).pack(side="left", padx=(10, 0), ipadx=6, ipady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
         ttk.Button(hr, text="★ 지금 캐릭터를 메인으로 기억", command=self.learn_main_now).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
@@ -1335,7 +1348,8 @@ class App:
         except Exception:
             pass
         c["start_here"] = mode in ("here", "collect")
-        c["collect_here"] = (mode == "collect")           # True: do not walk anywhere first, hunt right where the character stands
+        c["collect_here"] = (mode in ("collect", "tour"))
+        c["tour_on"] = (mode == "tour")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
 
     def stop_now(self):
@@ -1598,7 +1612,8 @@ class App:
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
-                           "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
+                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -1630,6 +1645,17 @@ class App:
             a, b = 3.0, 5.0
         a = max(0.5, a)
         cfg["hunt_min_min"], cfg["hunt_min_max"] = a, max(a, b)
+        try:
+            ta, tb = int(float(self.v_tour_a.get())), int(float(self.v_tour_b.get()))
+            if ta > tb:
+                ta, tb = tb, ta
+            cfg["tour"] = [g for g in range(max(1, ta), min(60, tb) + 1) if g not in (14, 23)]   # dungeons 14 / 23 are never visited
+        except ValueError:
+            cfg["tour"] = []
+        try:
+            cfg["tour_min"] = max(5.0, float(self.v_tour_min.get().replace(",", ".")))
+        except ValueError:
+            cfg["tour_min"] = 20.0
         cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [39]
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1

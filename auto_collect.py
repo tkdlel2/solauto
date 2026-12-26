@@ -787,8 +787,18 @@ def hunt_only(cfg):
     except Exception as _e:
         log("diag failed: %r" % (_e,))
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
+    tour = [int(x) for x in (cfg.get("tour") or [])] if cfg.get("tour_on") else []
+    stay = float(cfg.get("tour_min", 20)) * 60
+    t_idx = 0
+    if cfg.get("tour_on"):
+        if not tour:
+            log("tour: no ground range entered -> not started")
+            stop.set()
+            return "fail"
+        gs = list(tour)
+        log("=== TOUR: grounds %s in this order, %g min each (hunting + collecting Unengraved/Engraved), then again from the start ===" % (tour, stay / 60))
     try:
-        g = random.choice(gs)
+        g = tour[0] if tour else random.choice(gs)
         if cfg.get("start_here"):
             log("hunt only: starting right here (no walking first)")
             if hunting_by_nine(win):
@@ -799,18 +809,27 @@ def hunt_only(cfg):
                 skip_y = False
         else:
             skip_y = False
+            fails_go = 0
             while not GN.goto(win, g):
                 log("hunt only: could not go to ground %d -> retrying in 30 s" % g)
                 sleep_checked(30)
-                g = random.choice(gs)
+                fails_go += 1
+                if tour:
+                    if fails_go >= 2:                       # this ground cannot be reached: skip it
+                        t_idx = (t_idx + 1) % len(tour)
+                        g = tour[t_idx]
+                        fails_go = 0
+                else:
+                    g = random.choice(gs)
         if not skip_y:
             autohunt.start(win, log)
         last_round = time.time()
+        ground_start = time.time()
         while True:
             try:
                 v = watch(win, 120, g)
                 if v == "returned":
-                    g = after_return(win, cfg) or random.choice(gs)
+                    g = after_return(win, cfg) or (tour[t_idx] if tour else random.choice(gs))
                     if GN.goto(win, g):
                         autohunt.start(win, log)
                     last_round = time.time()
@@ -824,6 +843,27 @@ def hunt_only(cfg):
             if v == "dead":
                 log("hunt only: dead -> the death screen handler takes over")
                 sleep_checked(5)
+                continue
+            if tour and time.time() - ground_start >= stay:
+                log("tour: %g min at ground %d are over -> one collecting round, then the next ground" % (stay / 60, g))
+                if RR.run_round(win, fcfg) == "stop":
+                    return "stop"
+                close_windows(win)
+                last_round = time.time()
+                for _ in range(len(tour)):
+                    t_idx = (t_idx + 1) % len(tour)
+                    if t_idx == 0:
+                        log("tour: one full lap done -> starting again from ground %d" % tour[0])
+                    if GN.goto(win, tour[t_idx]):
+                        g = tour[t_idx]
+                        autohunt.start(win, log)
+                        ground_start = time.time()
+                        break
+                    log("tour: could not go to ground %d -> skipping it" % tour[t_idx])
+                else:
+                    log("tour: no ground could be reached -> trying again in 60 s")
+                    sleep_checked(60)
+                    ground_start = time.time() - stay
                 continue
             try:
                 w = WT.weight_now(win)
