@@ -135,7 +135,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "20"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "21"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -1565,16 +1565,22 @@ class App:
     def _test_thread(self, box, fn, arg):
         old = sys.stdout
         sys.stdout = _UiWriter(self, box)
+        wd_why = ""
         try:
             fn(arg)
+            wd_why = "the job returned by itself"
         except StopNow:
             print("\n=== Delete 키로 즉시 멈췄어요 ===")
             self.release_inputs()
         except Exception:
+            wd_why = "error: " + traceback.format_exc().strip().splitlines()[-1][:120]
             print("\n오류가 났어요 (이 내용을 보내 주세요):\n" + traceback.format_exc())
         finally:
             sys.stdout = old
+            wd_mode = getattr(self, "hunt_mode", None)          # still set here; _test_done clears it
             self.root.after(0, self._test_done)
+            if wd_mode and wd_why:
+                self.root.after(100, lambda: self._watchdog(wd_mode, wd_why))
 
     def _test_done(self):
         try:
@@ -1591,6 +1597,30 @@ class App:
         if rh and not self._user_stop:
             self.ulog("START REASON: the job code was updated -> restarting the hunting job (%s)" % rh)
             self.root.after(2500, lambda: self.run_test(self.tlog_h, self._job_hunt, rh))
+
+    def _watchdog(self, mode, why):
+        """A hunting job ended although nobody stopped it (error / returned): start it again after 45 s.
+        Gives up after 4 restarts within 30 minutes (then something is really wrong)."""
+        try:
+            if self._user_stop or self._sub_wait or self._rehunt:
+                return
+            now = time.time()
+            self._wd = [t for t in getattr(self, "_wd", []) if now - t < 1800]
+            if len(self._wd) >= 4:
+                self.ulog("watchdog: the %s job ended 5 times in 30 min (%s) -> NOT restarting again" % (mode, why))
+                self.status.set("⚠ 사냥이 자꾸 멈춰서 자동 재시작을 그만뒀어요 - 로그를 확인해 주세요")
+                return
+            self._wd.append(now)
+            self.ulog("START REASON: watchdog - the %s job ended by itself (%s) -> starting it again in 45 s" % (mode, why))
+            self.status.set("사냥이 저절로 멈췄어요 - 45초 뒤 다시 시작합니다")
+
+            def again():
+                if self._user_stop or self._sub_wait or self.running or self.test_busy:
+                    return
+                self.run_test(self.tlog_h, self._job_hunt, mode)
+            self.root.after(45000, again)
+        except Exception:
+            pass
 
     def _job_fav(self, dry):
         reload_all()
