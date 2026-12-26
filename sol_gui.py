@@ -111,7 +111,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "17"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "18"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -356,7 +356,10 @@ class App:
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
         self.v_tour_a = tk.StringVar(value=str(s.get("tour_a", "")))
         self.v_tour_b = tk.StringVar(value=str(s.get("tour_b", "")))
-        self.v_tour_min = tk.StringVar(value=str(s.get("tour_min", "20")))
+        self.v_tour_min = tk.StringVar(value=str(s.get("tour_min", "15")))
+        self.v_tour_max = tk.StringVar(value=str(s.get("tour_max", "25")))
+        self.v_enh_lv = tk.IntVar(value=int(s.get("enh_lv", 5) or 5))
+        self.v_enh_cnt = tk.IntVar(value=int(s.get("enh_cnt", 1) or 1))
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
         _sg = [x for x in str(s.get("sub_ground", "39")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
@@ -652,7 +655,7 @@ class App:
                     ("▶ 사냥 시작", "#2e7d32", lambda: self.run_test(self.tlog_h, self._job_hunt, "run")),
                     ("▶ 여기서 사냥", "#1565c0", lambda: self.run_test(self.tlog_h, self._job_hunt, "here")),
                     ("▶ 여기서 수집", "#00838f", lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")),
-                    ("▶ 즐겨찾기 수집", "#6a1b9a", lambda: (None if self.running else self.start(loop=True))),
+                    ("▶ 순회 수집", "#6a1b9a", lambda: self.run_test(self.tlog_h, self._job_hunt, "tour")),
                     ("■ 중지", "#c62828", self.stop_now),
                     ("▲ 크게", "#455a64", self.go_big),
                 )
@@ -1229,16 +1232,6 @@ class App:
         ttk.Entry(hi_, textvariable=self.v_hunt_hi, width=4, justify="center").pack(side="left", padx=4)
         ttk.Label(hi_, text="분 사이에서 매번 랜덤  (가방 49% 넘으면 바로 분해)", font=("Malgun Gothic", 10)).pack(side="left")
         hr = ttk.Frame(hb); hr.pack(anchor="w", padx=8, pady=4)
-        tr = ttk.Frame(hb)
-        tr.pack(anchor="w", padx=8, pady=(2, 6))
-        ttk.Label(tr, text="순회 수집 (비각인/각인):  사냥터", font=("Malgun Gothic", 10, "bold")).pack(side="left")
-        ttk.Entry(tr, textvariable=self.v_tour_a, width=4, justify="center").pack(side="left", padx=4)
-        ttk.Label(tr, text="번 ~").pack(side="left")
-        ttk.Entry(tr, textvariable=self.v_tour_b, width=4, justify="center").pack(side="left", padx=4)
-        ttk.Label(tr, text="번 순서대로, 한 곳에서").pack(side="left")
-        ttk.Entry(tr, textvariable=self.v_tour_min, width=4, justify="center").pack(side="left", padx=4)
-        ttk.Label(tr, text="분 사냥하며 수집 (14·23번 던전은 건너뜀)").pack(side="left")
-        ttk.Button(tr, text="▶ 순회 수집 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "tour")).pack(side="left", padx=(10, 0), ipadx=6, ipady=4)
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
         ttk.Button(hr, text="★ 지금 캐릭터를 메인으로 기억", command=self.learn_main_now).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
@@ -1309,7 +1302,61 @@ class App:
         ttk.Button(p0, text="■ 중지  (Delete 키)    이어서 시작: Insert 키", command=self.stop_now).pack(fill="x", padx=14, pady=(0, 4), ipady=8)
         self.tlog0 = tk.Text(p0, height=14, state="disabled", font=("Consolas", 10), bg="#111", fg="#ddd")
         self.tlog0.pack(fill="both", expand=True, padx=14, pady=8)
-        self.nb.select(p0)
+        self.build_tour_tab()
+        for t in (p0, p1):                              # favorites collection / favorites cleanup: hidden (kept, not deleted)
+            try:
+                self.nb.hide(t)
+            except Exception:
+                pass
+
+    def build_tour_tab(self):
+        pt = ttk.Frame(self.nb)
+        self.nb.insert(0, pt, text="  ★ 순회 수집  ")
+        self.nb.select(pt)
+        HUGE = ("Malgun Gothic", 22, "bold")
+        BIGF = ("Malgun Gothic", 13, "bold")
+        box = tk.Frame(pt, bg="#fff3e0", highlightbackground="#ef6c00", highlightthickness=3)
+        box.pack(fill="x", padx=14, pady=(12, 8))
+        tk.Label(box, text="사냥터 순회 범위", font=BIGF, bg="#fff3e0", fg="#bf360c").pack(anchor="w", padx=12, pady=(8, 0))
+        r1 = tk.Frame(box, bg="#fff3e0")
+        r1.pack(anchor="w", padx=12, pady=6)
+        tk.Entry(r1, textvariable=self.v_tour_a, width=3, font=HUGE, justify="center").pack(side="left")
+        tk.Label(r1, text=" 번 부터  ", font=HUGE, bg="#fff3e0").pack(side="left")
+        tk.Entry(r1, textvariable=self.v_tour_b, width=3, font=HUGE, justify="center").pack(side="left")
+        tk.Label(r1, text=" 번 까지 차례로", font=HUGE, bg="#fff3e0").pack(side="left")
+        tk.Label(box, text="(14번·23번 던전은 범위에 있어도 건너뜁니다. 끝 번호까지 가면 처음으로 돌아가 계속 돕니다)",
+                 font=("Malgun Gothic", 10), bg="#fff3e0", fg="#555").pack(anchor="w", padx=12, pady=(0, 8))
+        b2 = tk.Frame(pt, bg="#e3f2fd", highlightbackground="#1565c0", highlightthickness=2)
+        b2.pack(fill="x", padx=14, pady=6)
+        tk.Label(b2, text="한 사냥터에서 머무는 시간 (매번 최소~최대 사이에서 랜덤)", font=BIGF, bg="#e3f2fd", fg="#0d47a1").pack(anchor="w", padx=12, pady=(8, 0))
+        r2 = tk.Frame(b2, bg="#e3f2fd")
+        r2.pack(anchor="w", padx=12, pady=8)
+        tk.Label(r2, text="최소", font=BIGF, bg="#e3f2fd").pack(side="left")
+        tk.Entry(r2, textvariable=self.v_tour_min, width=4, font=HUGE, justify="center").pack(side="left", padx=6)
+        tk.Label(r2, text="분  ~  최대", font=BIGF, bg="#e3f2fd").pack(side="left")
+        tk.Entry(r2, textvariable=self.v_tour_max, width=4, font=HUGE, justify="center").pack(side="left", padx=6)
+        tk.Label(r2, text="분", font=BIGF, bg="#e3f2fd").pack(side="left")
+        b3 = tk.Frame(pt, bg="#e8f5e9", highlightbackground="#2e7d32", highlightthickness=2)
+        b3.pack(fill="x", padx=14, pady=6)
+        tk.Label(b3, text="강화", font=BIGF, bg="#e8f5e9", fg="#1b5e20").pack(anchor="w", padx=12, pady=(8, 0))
+        r3 = tk.Frame(b3, bg="#e8f5e9")
+        r3.pack(anchor="w", padx=12, pady=(4, 2))
+        tk.Label(r3, text="몇 강까지:", font=BIGF, bg="#e8f5e9").pack(side="left", padx=(0, 8))
+        for n in range(1, 10):
+            tk.Radiobutton(r3, text="%d강" % n, value=n, variable=self.v_enh_lv, indicatoron=0, width=4, font=BIGF,
+                           selectcolor="#2e7d32", bg="#c8e6c9", command=self.save).pack(side="left", padx=2)
+        r4 = tk.Frame(b3, bg="#e8f5e9")
+        r4.pack(anchor="w", padx=12, pady=(4, 10))
+        tk.Label(r4, text="한 번에 강화할 개수:", font=BIGF, bg="#e8f5e9").pack(side="left", padx=(0, 8))
+        for n in range(1, 5):
+            tk.Radiobutton(r4, text="%d개" % n, value=n, variable=self.v_enh_cnt, indicatoron=0, width=4, font=BIGF,
+                           selectcolor="#2e7d32", bg="#c8e6c9", command=self.save).pack(side="left", padx=2)
+        tk.Button(pt, text="▶ 순회 수집 시작", font=("Malgun Gothic", 18, "bold"), bg="#ef6c00", fg="white", height=2,
+                  command=lambda: self.run_test(self.tlog_t, self._job_hunt, "tour")).pack(fill="x", padx=14, pady=8)
+        tk.Button(pt, text="■ 중지  (Delete 키)", font=("Malgun Gothic", 13, "bold"), bg="#b71c1c", fg="white",
+                  command=self.stop_now).pack(fill="x", padx=14, pady=(0, 6))
+        self.tlog_t = tk.Text(pt, height=8, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
+        self.tlog_t.pack(fill="both", expand=True, padx=14, pady=(2, 8))
 
     def settings_change(self, mode):
         if not self.v_set_ok.get():
@@ -1613,7 +1660,7 @@ class App:
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
                            "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
-                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -1653,12 +1700,22 @@ class App:
         except ValueError:
             cfg["tour"] = []
         try:
-            cfg["tour_min"] = max(5.0, float(self.v_tour_min.get().replace(",", ".")))
+            lo = max(3.0, float(self.v_tour_min.get().replace(",", ".")))
+            hi = max(lo, float(self.v_tour_max.get().replace(",", ".")))
         except ValueError:
-            cfg["tour_min"] = 20.0
+            lo, hi = 15.0, 25.0
+        cfg["tour_min_lo"], cfg["tour_min_hi"] = lo, hi
+        try:                                           # "up to +N" and "N items per try" from the tour tab
+            self.v_lvn.set(int(self.v_enh_lv.get()))
+            self.v_lvp.set(int(self.v_enh_lv.get()))
+            self.v_items.set(int(self.v_enh_cnt.get()))
+            cfg["max_enhance_level"] = cfg["priority_enhance_level"] = int(self.v_enh_lv.get())
+            cfg["bulk_items"] = int(self.v_enh_cnt.get())
+        except Exception:
+            pass
         cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [39]
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
-        cfg["bulk_items"] = int(self.v_items.get()) if hasattr(self, "v_items") else 1
+        cfg["bulk_items"] = int(self.v_enh_cnt.get())
         cfg["enhance"] = bool(collect)
         cfg["dismantle"] = bool(dismantle)
         # collection + dismantle: leftovers may be dismantled after the collection pass.

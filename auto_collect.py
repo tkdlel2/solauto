@@ -788,7 +788,9 @@ def hunt_only(cfg):
         log("diag failed: %r" % (_e,))
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
     tour = [int(x) for x in (cfg.get("tour") or [])] if cfg.get("tour_on") else []
-    stay = float(cfg.get("tour_min", 20)) * 60
+    t_lo = float(cfg.get("tour_min_lo", cfg.get("tour_min", 15)))
+    t_hi = max(t_lo, float(cfg.get("tour_min_hi", t_lo)))
+    stay = random.uniform(t_lo, t_hi) * 60            # drawn again for every ground
     t_idx = 0
     if cfg.get("tour_on"):
         if not tour:
@@ -796,7 +798,7 @@ def hunt_only(cfg):
             stop.set()
             return "fail"
         gs = list(tour)
-        log("=== TOUR: grounds %s in this order, %g min each (hunting + collecting Unengraved/Engraved), then again from the start ===" % (tour, stay / 60))
+        log("=== TOUR: grounds %s in this order, %g..%g min each at random (hunting + collecting Unengraved/Engraved, up to +%s, %s item(s) per try) ===" % (tour, t_lo, t_hi, cfg.get("max_enhance_level"), cfg.get("bulk_items")))
     try:
         g = tour[0] if tour else random.choice(gs)
         if cfg.get("start_here"):
@@ -858,6 +860,8 @@ def hunt_only(cfg):
                         g = tour[t_idx]
                         autohunt.start(win, log)
                         ground_start = time.time()
+                        stay = random.uniform(t_lo, t_hi) * 60
+                        log("tour: ground %d -> staying %.0f min" % (g, stay / 60))
                         break
                     log("tour: could not go to ground %d -> skipping it" % tour[t_idx])
                 else:
