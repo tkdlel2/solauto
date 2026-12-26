@@ -29,6 +29,18 @@ CLOSE_X = (1218, 62)
 WHEEL = 120
 
 
+
+def _update_base():
+    """The update address is kept scrambled in update.dat (same file the control window writes); nothing readable here."""
+    import base64
+    key = b"SolAuto-key"
+    try:
+        with open("update.dat", "r", encoding="utf-8") as f:
+            x = base64.b64decode(f.read().strip().encode())
+        return bytes(b ^ key[i % len(key)] for i, b in enumerate(x)).decode()
+    except Exception:
+        return ""
+
 def log(t):
     print(t)
 
@@ -132,7 +144,7 @@ def _fetch_row(n):
     """Row picture missing on this computer (update not finished): download it straight from GitHub."""
     try:
         import urllib.request
-        url = "https://raw.githubusercontent.com/tkdlel2/solauto/main/ground_rows/row_%02d.png" % n
+        url = _update_base() + "/ground_rows/row_%02d.png" % n
         data = urllib.request.urlopen(url, timeout=15).read()
         if data[:4] != b"\x89PNG":
             log("ground row %d download: not a picture (first bytes %r)" % (n, data[:30]))

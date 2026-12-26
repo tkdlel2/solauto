@@ -22,7 +22,31 @@ if sys.stdout is None:                              # windowed .exe has no conso
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 DEFAULT_EXE_NUMBER = "3679"          # the program starts as <number>.exe so that it is easy to find (changeable: "exe_name" in gui_settings.json)
-DEFAULT_UPDATE_URL = "https://raw.githubusercontent.com/tkdlel2/solauto/main"     # every computer updates from here, always
+_UK = b"SolAuto-key"
+_UD = "OxsYMQZOQAIZBA59CAU1HQENWBgACzAAAjUQGhsDCAoUfBsHJRkRAx9EFhY/Dhk1GlsCTAIL"
+UPDATE_DAT = "update.dat"                   # where this computer gets its updates from (not shown anywhere in the window)
+
+
+def _deobf(t):
+    import base64
+    x = base64.b64decode(t.encode())
+    return bytes(b ^ _UK[i % len(_UK)] for i, b in enumerate(x)).decode()
+
+
+def _obf(url):
+    import base64
+    return base64.b64encode(bytes(b ^ _UK[i % len(_UK)] for i, b in enumerate(url.encode()))).decode()
+
+
+def read_update_url():
+    try:
+        with open(os.path.join(BASE, UPDATE_DAT), "r", encoding="utf-8") as f:
+            return _deobf(f.read().strip())
+    except Exception:
+        return ""
+
+
+DEFAULT_UPDATE_URL = _deobf(_UD)
 FROZEN = bool(getattr(sys, "frozen", False))       # True when run as the single .exe
 BASE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
 CODE_DIR = os.path.join(BASE, "code") if FROZEN else BASE   # inside the .exe the program files are read from ./code
@@ -111,7 +135,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "18"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "19"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -339,7 +363,12 @@ class App:
         self.v_max = tk.StringVar(value=str(s["max"]))
         self.v_limit = tk.StringVar(value=str(s.get("limit", 0)))
         self.v_src = tk.StringVar(value=s.get("src", ""))
-        self.v_url = tk.StringVar(value=(s.get("url", "") or "").strip() or DEFAULT_UPDATE_URL)
+        self.v_url = tk.StringVar(value=read_update_url() or (s.get("url", "") or "").strip() or DEFAULT_UPDATE_URL)
+        try:                                       # keep the address in update.dat (scrambled), never in the readable settings
+            with open(os.path.join(BASE, UPDATE_DAT), "w", encoding="utf-8") as _f:
+                _f.write(_obf(self.v_url.get().strip()))
+        except Exception:
+            pass
         self.exe_name = str(s.get("exe_name", "") or DEFAULT_EXE_NUMBER)
         self.v_auto = tk.BooleanVar(value=True)      # automatic update + restart is always on (no question, no switch)
         self.v_lvn = tk.IntVar(value=5)      # fixed: everything is enhanced up to +5 at most
@@ -456,16 +485,8 @@ class App:
         e5.bind("<FocusOut>", lambda e: self.save())
 
         if FROZEN:
-            f4 = ttk.LabelFrame(main, text="업데이트 받을 곳")
+            f4 = ttk.LabelFrame(main, text="업데이트")
             f4.pack(fill="x", **pad)
-            ttk.Label(f4, text="인터넷 주소 (예: https://raw.githubusercontent.com/아이디/저장소/main)").pack(anchor="w", padx=10)
-            e4 = ttk.Entry(f4, textvariable=self.v_url)
-            e4.pack(fill="x", padx=10, pady=(0, 4))
-            e4.bind("<FocusOut>", lambda e: self.save())
-            ttk.Label(f4, text="또는 공유 폴더 경로 (인터넷 주소가 비어 있을 때)").pack(anchor="w", padx=10)
-            e3 = ttk.Entry(f4, textvariable=self.v_src)
-            e3.pack(fill="x", padx=10, pady=(0, 6))
-            e3.bind("<FocusOut>", lambda e: self.save())
             ttk.Checkbutton(f4, text="묻지 않고 자동으로 업데이트 받기 - 항상 켜짐 (조작창이 바뀌면 스스로 껐다 켜고 이어서 시작)",
                             variable=self.v_auto, state="disabled").pack(anchor="w", padx=10, pady=(0, 6))
 
@@ -1655,7 +1676,7 @@ class App:
         try:
             with open(UI_SETTINGS, "w", encoding="utf-8") as f:
                 json.dump({"collect": self.v_collect.get(), "dismantle": self.v_dismantle.get(),
-                           "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": self.v_url.get(),
+                           "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": "",
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
