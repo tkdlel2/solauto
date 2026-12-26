@@ -135,7 +135,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "19"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "20"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -1260,7 +1260,7 @@ class App:
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
         ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")
         self.tlog_h = tk.Text(ph, height=9, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
-        self.tlog_h.pack(fill="both", expand=True, padx=14, pady=(2, 6))
+        self.fold_pack(ph, self.tlog_h, folded=True, padx=14, pady=(2, 6))
         ttk.Label(ph, text="• 70% = 빨간 게이지가 3분의 1쯤 줄었을 때 (기본값)\n• 값을 바꾼 뒤 '저장'을 누르고, 시작을 다시 눌러야 적용돼요\n"
                            "• 가방/강화창 같은 창이 열려 있을 때는 누르지 않아요\n• 귀환 주문서가 떨어지면 귀환이 안 돼요 (상점 구매가 필요)",
                   font=BIGH, foreground="#333", justify="left").pack(anchor="w", padx=14, pady=6)
@@ -1330,6 +1330,25 @@ class App:
             except Exception:
                 pass
 
+    def fold_pack(self, parent, tw, folded=True, **kw):
+        """Pack a log box with a button above it that folds / unfolds it (folded = the window stays short)."""
+        state = {"open": not folded}
+        btn = tk.Button(parent, font=("맑은 고딕", 10, "bold"), bg="#455a64", fg="white", anchor="w")
+
+        def sync():
+            btn.config(text=("▼ 로그 접기" if state["open"] else "▶ 로그 펼치기 (눌러서 열기)"))
+            if state["open"]:
+                tw.pack(fill="both", expand=True, after=btn, **kw)
+            else:
+                tw.pack_forget()
+
+        def toggle():
+            state["open"] = not state["open"]
+            sync()
+        btn.config(command=toggle)
+        btn.pack(fill="x", padx=kw.get("padx", 12), pady=(4, 0))
+        sync()
+
     def build_tour_tab(self):
         pt = ttk.Frame(self.nb)
         self.nb.insert(0, pt, text="  ★ 순회 수집  ")
@@ -1377,7 +1396,7 @@ class App:
         tk.Button(pt, text="■ 중지  (Delete 키)", font=("Malgun Gothic", 13, "bold"), bg="#b71c1c", fg="white",
                   command=self.stop_now).pack(fill="x", padx=14, pady=(0, 6))
         self.tlog_t = tk.Text(pt, height=8, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
-        self.tlog_t.pack(fill="both", expand=True, padx=14, pady=(2, 8))
+        self.fold_pack(pt, self.tlog_t, folded=True, padx=14, pady=(2, 8))
 
     def settings_change(self, mode):
         if not self.v_set_ok.get():
