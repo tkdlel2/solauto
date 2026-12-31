@@ -1085,6 +1085,8 @@ def hunt_only(cfg):
             except Exception:
                 w = None
             heavy = (w is not None and w >= WEIGHT_LIMIT) or bool(getattr(WT, "LAST_FULL", False))
+            if heavy and time.time() - last_round < 600 and not (w is not None and w >= 80):
+                heavy = False          # a round just ran: the weight is items that cannot be dismantled -> do not repeat every 3 min (HP drops during a round)
             if heavy or time.time() - last_round >= interval:
                 log("hunt only: dismantle round (%s)" % ("weight" if heavy else "interval"))
                 if RR.run_round(win, fcfg) == "stop":
