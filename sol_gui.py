@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "31"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "32"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -379,7 +379,7 @@ class App:
         self.v_low_man = tk.StringVar(value=str(s.get("nine_low_man", 10)))
         self.v_tgt_man = tk.StringVar(value=str(s.get("nine_target_man", 100)))
         self.v_heal_on = tk.BooleanVar(value=bool(s.get("heal_on", True)))
-        self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct70", 70)))
+        self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct5070", "50-70")))
         self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
         self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
         _rg = [x for x in str(s.get("return_grounds", "28, 29, 31")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
@@ -1350,7 +1350,7 @@ class App:
                   font=BIGH, foreground="#333", wraplength=720, justify="left").pack(anchor="w", padx=14, pady=(0, 10))
         hf = ttk.Frame(ph); hf.pack(anchor="w", padx=14, pady=6)
         ttk.Checkbutton(hf, text="사용하기:  HP가 ", variable=self.v_heal_on, command=self.save).pack(side="left")
-        ttk.Entry(hf, textvariable=self.v_heal_pct, width=4, font=BIGH).pack(side="left")
+        ttk.Entry(hf, textvariable=self.v_heal_pct, width=7, font=BIGH).pack(side="left")
         ttk.Label(hf, text="% 아래로 줄면 귀환(F5)을 ", font=BIGH).pack(side="left")
         ttk.Entry(hf, textvariable=self.v_heal_n, width=3, font=BIGH).pack(side="left")
         ttk.Label(hf, text="번 누르기", font=BIGH).pack(side="left")
@@ -1869,7 +1869,7 @@ class App:
                            "leftover": self.v_leftover.get(), "min": lo, "max": hi, "src": self.v_src.get(), "url": "",
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
-                           "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct70": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
+                           "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct5070": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
                            "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
                            "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "quest_row": int(self.v_quest_row.get()), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
@@ -1891,10 +1891,10 @@ class App:
             cfg["nine_low"], cfg["nine_target"] = 100000, 1000000
         try:
             cfg["heal_on"] = bool(self.v_heal_on.get())
-            cfg["heal_pct"] = int(float(self.v_heal_pct.get()))
+            cfg["heal_pct"] = self.v_heal_pct.get().strip() or "50-70"      # "50-70" = a value inside this range, re-picked every minute
             cfg["heal_presses"] = int(float(self.v_heal_n.get()))
         except ValueError:
-            cfg["heal_pct"], cfg["heal_presses"] = 70, 3
+            cfg["heal_pct"], cfg["heal_presses"] = "50-70", 3
         cfg["return_grounds"] = [int(x) for x in self.v_ret_grounds.get().replace("번", " ").replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60]
         try:
             a = float(self.v_hunt_lo.get().replace(",", "."))

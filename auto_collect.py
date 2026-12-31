@@ -1,3 +1,4 @@
+import random
 import json
 import os
 import threading
@@ -348,7 +349,7 @@ def watch(win, seconds, label):
                 if len(AH["deaths"]) >= 2 and AH.get("heal_bump", 0) < 20:
                     AH["heal_bump"] = AH.get("heal_bump", 0) + 10
                     log("died %d times in 20 min -> the return guard now starts earlier: +%d%% (HP below %s%%)"
-                        % (len(AH["deaths"]), AH["heal_bump"], min(90, int(CFG.get("heal_pct", 70)) + AH["heal_bump"])))
+                        % (len(AH["deaths"]), AH["heal_bump"], min(90, pct_range(CFG.get("heal_pct", "50-70"))[1] + AH["heal_bump"])))
                 if revive.recover(win, log):
                     RETURNED.set()
                     return "returned"
@@ -742,22 +743,40 @@ CLICKS = 5                         # clicks on the return scroll slot per attemp
 SCROLL_SLOT = (813, 650)           # the F5 quick slot (return scroll) in the normalized 1267x722 game picture
 
 
+def pct_range(v, default=(50, 70)):
+    """'50-70' -> (50, 70); '70' -> (70, 70); anything else -> default."""
+    try:
+        s = str(v).replace("~", "-").replace("%", "").strip()
+        if "-" in s:
+            lo, hi = [int(float(x)) for x in s.split("-", 1)]
+        else:
+            lo = hi = int(float(s))
+        lo, hi = sorted((max(5, min(95, lo)), max(5, min(95, hi))))
+        return lo, hi
+    except Exception:
+        return default
+
+
 def heal_guard(win, cfg, stop):
     """Background watcher: when the red HP bar is below heal_pct percent and we are on the field screen, the return scroll
     (F5) is pressed right away (Y is NOT pressed first). The game window is brought to the front before every key press
     (keyfocus). The guard checks that the return really started (loading picture). Only when the return did not start
     twice in a row (hunting may cancel the cast) it stops the auto hunting once with Y as the last resort."""
     import autohunt
-    base_pct = max(5, min(95, int(cfg.get("heal_pct", 70))))
+    lo_p, hi_p = pct_range(cfg.get("heal_pct", "50-70"))
+    base_pct = random.randint(lo_p, hi_p)               # re-picked inside the range once a minute
+    pick_t = time.time()
     pct = base_pct / 100.0
     presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
-    log("return guard on: HP below %d%% -> mouse click on the return scroll slot right away (F5 only as a backup)" % int(pct * 100))
+    log("return guard on: HP below %s%% -> mouse click on the return scroll slot right away (F5 only as a backup)" % (("%d-%d" % (lo_p, hi_p)) if lo_p != hi_p else str(lo_p)))
     last = 0.0
     fails = 0                        # how many return attempts in a row did not start
     hunt_off = False                 # True: the last-resort Y switched the auto hunting off and it is not back on yet
     while not stop.is_set():
         try:
             time.sleep(0.12)                                  # fast polling: only the cheap red-bar check runs every cycle
+            if time.time() - pick_t > 60:
+                base_pct = random.randint(lo_p, hi_p); pick_t = time.time()
             pct = min(90, base_pct + int(AH.get("heal_bump", 0))) / 100.0       # raised after repeated deaths
             if time.time() - last < 1.5 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
                 continue
