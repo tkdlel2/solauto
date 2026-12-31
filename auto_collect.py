@@ -157,6 +157,10 @@ def click_quest(win):
     import fav_cleanup as FC
     import autohunt
     close_windows(win)
+    pyautogui.press("f9")                      # F9 shows the character panel (or closes it), F6 then always shows the quest list
+    sleep_checked(0.8)
+    pyautogui.press("f6")
+    sleep_checked(1.2)
     row = max(1, min(3, int(CFG.get("quest_row", 1) or 1)))
     qy = QUEST_ROW[1] + (row - 1) * 52               # the quest lines on the left of the HUD are ~52 apart (normalized)
     spots = [(QUEST_ROW[0], qy), (QUEST_ROW[0] + 40, qy - 6), (QUEST_ROW[0] - 20, qy + 8)]
@@ -302,9 +306,22 @@ def watch(win, seconds, label):
                 AH["align_err"] = True
                 log("window align failed (not repeated): %s" % e)
             AH["align_next"] = time.time() + 600
+        peek = False
+        if CFG.get("quest_mode"):
+            # the quest list (F6) and the character panel (F9) share the same spot of the screen and the same key closes a panel again:
+            # every 5 minutes F9 shows the character panel for the checks below, afterwards F6 brings the quest list back
+            if time.time() >= AH.get("peek_next", 0) and hud_present(img):
+                AH["peek_next"] = time.time() + 300
+                AH["main_next"] = 0
+                log("quest mode: F9 -> looking at the character panel (main character / other character alive?)")
+                pyautogui.press("f9")
+                sleep_checked(1.2)
+                peek = True
+                img = shot(win)
+        run_checks = (not CFG.get("quest_mode")) or peek
         try:
             import revive
-            if time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
+            if run_checks and time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
                 AH["main_next"] = time.time() + 45
                 revive.ensure_main(win, log, hud_present)
                 img = shot(win)
@@ -312,12 +329,20 @@ def watch(win, seconds, label):
             log("main character check failed: %s" % e)
         try:
             import revive
-            if hud_present(img) and revive.companion_dead(img):
+            if run_checks and hud_present(img) and revive.companion_dead(img):
                 companion_recover(win, CFG)
                 AH["next"] = time.time() + 60
+                if peek:
+                    pyautogui.press("f6")                    # quest list back
+                    sleep_checked(1.0)
                 continue
         except Exception as e:
             log("other character handling failed: %s" % e)
+        if peek:
+            pyautogui.press("f6")                            # quest list back
+            sleep_checked(1.0)
+            log("quest mode: F6 -> quest list is back")
+            img = shot(win)
         if time.time() >= AH["next"] and hud_present(img):      # hunting check: the Nine must change while the character hunts
             AH["next"] = time.time() + 60
             rg = nine_range(win)

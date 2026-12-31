@@ -1,6 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "ec37c5461871e4a926de9dc45cdefa53a2cc85870d19b0c92f9d30a834106f51",
+  "auto_collect.py": "5076385c7d1d4f3efdc5a34ebdee2ee8c4782519238712163f763be69a3349ca",
   "autohunt.py": "8984cdb0d67143cc1ebe362ff842f008a3fb555d98416900c8d178a3d58a0b9d",
   "bot.py": "7d154e18ad1ab3310817eda2788b0dd9aa77921b84a1e390011cf296240abd60",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
