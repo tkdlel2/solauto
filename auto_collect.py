@@ -351,9 +351,14 @@ def watch(win, seconds, label):
                 AH["same"] = AH["same"] + 1 if rg == AH["last"] else 0
                 AH["last"] = rg
                 if AH["same"] >= 2:                              # same Nine for ~2 minutes -> auto hunting (Y) is probably off
-                    log("Nine unchanged for 2 minutes (%s) -> making sure auto hunting is ON (Y)" % (rg,))
-                    import autohunt
-                    autohunt.start(win, log)
+                    if CFG.get("quest_mode"):
+                        # Y would replace the quest's own auto progress by plain auto hunting ("quest auto progress ended"): click the quest instead
+                        log("Nine unchanged for 2 minutes (%s) -> quest mode: clicking the quest line (Y is not pressed)" % (rg,))
+                        click_quest(win)
+                    else:
+                        log("Nine unchanged for 2 minutes (%s) -> making sure auto hunting is ON (Y)" % (rg,))
+                        import autohunt
+                        autohunt.start(win, log)
                     AH["same"] = 0
                     AH["last"] = None
                 if rg == AH.get("still_last"):                  # minutes the Nine has not changed at all (independent of the Y press)
@@ -887,7 +892,10 @@ def hunt_only(cfg):
             log("=== QUEST HUNT: after every HP return / 5 min without change the first quest line is clicked again ===")
         if cfg.get("start_here"):
             log("hunt only: starting right here (no walking first)")
-            if hunting_by_nine(win):
+            if cfg.get("quest_mode"):
+                log("hunt only: quest mode -> Y is not pressed (it would end the quest's auto progress)")
+                skip_y = True
+            elif hunting_by_nine(win):
                 log("hunt only: the Nine is changing -> auto hunting already runs, Y is not pressed")
                 skip_y = True
             else:
