@@ -322,7 +322,7 @@ def watch(win, seconds, label):
         run_checks = (not CFG.get("quest_mode")) or peek
         try:
             import revive
-            if run_checks and time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front
+            if run_checks and not CFG.get("quest_mode") and time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front (not in quest mode: the user chose who hunts)
                 AH["main_next"] = time.time() + 45
                 revive.ensure_main(win, log, hud_present)
                 img = shot(win)
@@ -842,8 +842,11 @@ def hunt_only(cfg):
         return "fail"
     try:
         import revive
-        revive.learn_main(win, log)          # first time only: remember how the MAIN character looks
-        revive.ensure_main(win, log, hud_present)
+        if cfg.get("quest_mode"):
+            log("quest mode: the character in front stays as it is (main or sub) - no switching to the main character")
+        else:
+            revive.learn_main(win, log)          # first time only: remember how the MAIN character looks
+            revive.ensure_main(win, log, hud_present)
     except Exception as e:
         log("main character check failed: %s" % e)
     if cfg.get("heal_on", True):
