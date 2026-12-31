@@ -233,7 +233,7 @@ def click_quest(win):
         if f_hp is None or f_hp >= 0.75:
             break
         if not low_logged:
-            log("quest mode: HP %d%% is too low to go hunting -> resting first (until 75%, up to 90 s)" % int(f_hp * 100))
+            log("quest mode: HP %d%% is too low to go hunting -> resting first (until 75%%, up to 90 s)" % int(f_hp * 100))
             low_logged = True
         sleep_checked(3.0)
     show_companion(win)                        # F9 / F6 are checked: a missed key must not leave the quest list closed
