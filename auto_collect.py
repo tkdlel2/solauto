@@ -310,7 +310,7 @@ def companion_recover(win, cfg):
     except Exception as e:
         log("shop purchase failed: %s" % e)
     import random
-    gs = [int(x) for x in (cfg.get("sub_grounds") or []) if str(x).isdigit() and 1 <= int(x) <= 60] or [39]
+    gs = [int(x) for x in (cfg.get("sub_grounds") or []) if str(x).isdigit() and 1 <= int(x) <= 60] or [47]
     g = random.choice(gs)                          # the grounds chosen in the GUI for this (stronger) character
     log("other character: going to ground %d (random pick of %s)" % (g, gs))
     if GN.goto(win, g):

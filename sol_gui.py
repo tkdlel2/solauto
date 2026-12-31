@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "33"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "34"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -381,8 +381,8 @@ class App:
         self.v_heal_on = tk.BooleanVar(value=bool(s.get("heal_on", True)))
         self.v_heal_pct = tk.StringVar(value=str(s.get("heal_pct5070", "50-70")))
         self.v_heal_n = tk.StringVar(value=str(s.get("heal_presses", 3)))
-        self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds", "28, 29, 31")))
-        _rg = [x for x in str(s.get("return_grounds", "28, 29, 31")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
+        self.v_ret_grounds = tk.StringVar(value=str(s.get("return_grounds47", "47")))
+        _rg = [x for x in str(s.get("return_grounds47", "47")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
         self.v_ret_slots = [tk.StringVar(value=(_rg[i] if i < len(_rg) else "")) for i in range(5)]
         self.v_tour_a = tk.StringVar(value=str(s.get("tour_a", "")))
         self.v_tour_b = tk.StringVar(value=str(s.get("tour_b", "")))
@@ -393,7 +393,7 @@ class App:
         self.v_quest_row = tk.IntVar(value=int(s.get("quest_row", 1) or 1))
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
-        _sg = [x for x in str(s.get("sub_ground", "39")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
+        _sg = [x for x in str(s.get("sub_ground47", "47")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
         self.v_sub_slots = [tk.StringVar(value=(_sg[i] if i < len(_sg) else "")) for i in range(3)]
         self.v_sub_ground = tk.StringVar(value=", ".join(_sg))
         self.v_farm_dis = tk.BooleanVar(value=bool(s.get("farm_dis", True)))
@@ -1873,8 +1873,8 @@ class App:
                            "pos": getattr(self, "pos", ""), "limit": self.limit_hours(), "auto": bool(self.v_auto.get()),
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct5070": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
-                           "return_grounds": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
-                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "quest_row": int(self.v_quest_row.get()), "sub_ground": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "return_grounds47": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
+                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "quest_row": int(self.v_quest_row.get()), "sub_ground47": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass
@@ -1927,7 +1927,7 @@ class App:
             cfg["bulk_items"] = int(self.v_enh_cnt.get())
         except Exception:
             pass
-        cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [39]
+        cfg["sub_grounds"] = [int(x) for x in self.v_sub_ground.get().replace(",", " ").split() if x.isdigit() and 1 <= int(x) <= 60] or [47]
         cfg["farm_dismantle_only"] = bool(self.v_farm_dis.get())
         cfg["bulk_items"] = int(self.v_enh_cnt.get())
         cfg["enhance"] = bool(collect)
