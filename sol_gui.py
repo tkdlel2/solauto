@@ -134,7 +134,7 @@ def _install_sleep_hook():
 _install_sleep_hook()
 
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
-           "enhance_loop", "dismantle_once", "round_runner"]
+           "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
 GUI_VERSION = "31"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
