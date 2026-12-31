@@ -76,15 +76,14 @@ def open_shop(win, log):
         if row is None:
             btn = find(img, "npc_btn.png", 0.7)
             if btn is None:
-                log("shop: NPC badge not found (attempt %d)" % (attempt + 1))
-                time.sleep(2.0)
-                continue
+                log("shop: NPC badge not found (attempt %d) -> using its fixed place" % (attempt + 1))
+                btn = (1216, 159, 0.0)             # the badge always sits at the same place of the picture (red low-HP screen can hide it from the template)
             click_n(win, btn[0], btn[1], 1.2)
             img = shot(win)
-            row = find(img, "npc_row1.png", 0.7)
+            row = find(img, "npc_row1.png", 0.6)
             if row is None:
-                log("shop: '[잡화 상인]' row not found in the NPC list")
-                continue
+                log("shop: '[잡화 상인]' row not found in the NPC list -> using its fixed place")
+                row = (1075, 328, 0.0)             # first row of the list = the general merchant, always at the same place
         click_n(win, row[0], row[1], 1.0)
         for _ in range(20):                       # the character walks to the merchant: wait until the shop opens
             time.sleep(1.0)
