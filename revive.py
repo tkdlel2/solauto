@@ -137,11 +137,37 @@ def companion_dead(img):
     return _crop_find(img, "comp_dead.png", 0.75) is not None or _crop_find(img, "comp_wait.png", 0.75) is not None
 
 
+def switch_button(img):
+    """The switch button of the character panel -> (x, y, score) or None. The panel is half transparent, so the colour match depends on the
+    scenery behind it: when that fails, look at the button's FIXED place in grayscale (position + shape together are reliable enough)."""
+    f = _crop_find(img, "comp_switch.png", 0.62)
+    if f is not None:
+        return f
+    try:
+        t = cv2.cvtColor(TS._tpl("comp_switch.png"), cv2.COLOR_BGR2GRAY)
+        g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        X0, Y0 = 330, 170
+        w = g[Y0:Y0 + 60, X0:X0 + 80]
+        best = None
+        for s in (0.92, 1.0, 1.08):
+            tt = cv2.resize(t, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s != 1.0 else t
+            if tt.shape[0] >= w.shape[0] or tt.shape[1] >= w.shape[1]:
+                continue
+            _, mx, _, loc = cv2.minMaxLoc(cv2.matchTemplate(w, tt, cv2.TM_CCOEFF_NORMED))
+            if best is None or mx > best[2]:
+                best = (X0 + loc[0] + tt.shape[1] // 2, Y0 + loc[1] + tt.shape[0] // 2, float(mx))
+        if best is not None and best[2] >= 0.36:
+            return best
+    except Exception:
+        pass
+    return None
+
+
 SWITCH_AT = 0.0                       # when the character was switched last (quest mode clicks the quest again after a switch)
 
 
 def switch_character(win, log):
-    f = _crop_find(shot(win), "comp_switch.png", 0.62)
+    f = switch_button(shot(win))
     if f is None:
         log("switch: the switch button was not found")
         return False

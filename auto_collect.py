@@ -196,7 +196,7 @@ def show_companion(win):
         for _w in range(6):               # the panel can take a few seconds to fade in on a slow PC: look for up to ~3 s before pressing again
             time.sleep(0.5)
             pyautogui.moveRel(0, 0)
-            if revive._crop_find(shot(win), "comp_switch.png", 0.55) is not None:
+            if revive.switch_button(shot(win)) is not None:
                 return True
         log("quest mode: F9 did not show the character panel (try %d)" % (k + 1))
     return False
@@ -210,7 +210,7 @@ def show_quest(win):
         for _w in range(6):
             time.sleep(0.5)
             pyautogui.moveRel(0, 0)
-            if revive._crop_find(shot(win), "comp_switch.png", 0.55) is None:
+            if revive.switch_button(shot(win)) is None:
                 time.sleep(0.5)
                 return True
         log("quest mode: F6 did not bring the quest list back (try %d)" % (k + 1))
