@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "29"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "30"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -1540,6 +1540,8 @@ class App:
         A = sys.modules.get("auto_collect")
         A = _il.reload(A) if A else _il.import_module("auto_collect")
         c = self.make_cfg()
+        c["fresh_start"] = bool(getattr(self, "_fresh_start", False))
+        self._fresh_start = False
         self.hunt_mode = mode
         try:
             self.ulog("JOB MODE: %s (%s)" % (mode, {"run": "walk to a ground and hunt", "here": "hunt here, walk back to the return grounds after a return",
@@ -1654,6 +1656,7 @@ class App:
             st = ctypes.windll.user32.GetAsyncKeyState
             keys = "Insert=%d Space=%d O=%d Enter=%d" % tuple(int(bool(st(k) & 0x8000)) for k in (0x2D, 0x20, 0x4F, 0x0D))
             chain = " <- ".join(f.name for f in reversed(traceback.extract_stack(limit=7)[:-1]))
+            self._fresh_start = not any(n in chain for n in ("maybe_resume", "callit", "_watchdog", "sub_resume", "_boot_wait"))   # started by a button = the user chose this character
             try:
                 foc = str(self.root.focus_get())
             except Exception:

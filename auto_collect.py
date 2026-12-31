@@ -322,7 +322,7 @@ def watch(win, seconds, label):
         run_checks = (not CFG.get("quest_mode")) or peek
         try:
             import revive
-            if run_checks and not CFG.get("quest_mode") and time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front (not in quest mode: the user chose who hunts)
+            if run_checks and time.time() >= AH.get("main_next", 0) and hud_present(img):      # the MAIN character must be the one in front (not in quest mode: the user chose who hunts)
                 AH["main_next"] = time.time() + 45
                 revive.ensure_main(win, log, hud_present)
                 img = shot(win)
@@ -843,7 +843,17 @@ def hunt_only(cfg):
     try:
         import revive
         if cfg.get("quest_mode"):
-            log("quest mode: the character in front stays as it is (main or sub) - no switching to the main character")
+            # the quest list hides the character panel: F9 shows it, the character in front NOW becomes the "main" one when the
+            # user pressed the start button (not after an automatic restart), F6 brings the quest list back
+            pyautogui.press("f9")
+            sleep_checked(1.2)
+            if cfg.get("fresh_start"):
+                revive.learn_main(win, log, force=True)
+                log("quest mode: the character in front at start is the one to keep (main or sub)")
+            else:
+                revive.learn_main(win, log)
+            pyautogui.press("f6")
+            sleep_checked(1.0)
         else:
             revive.learn_main(win, log)          # first time only: remember how the MAIN character looks
             revive.ensure_main(win, log, hud_present)
