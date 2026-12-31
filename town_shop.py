@@ -105,14 +105,29 @@ def buy_return_scrolls(win, cfg, log):
         log("shop: auto-buy button not found")
         pyautogui.press("esc")
         return False
-    click_n(win, ab[0], ab[1], 1.5)
-    img = shot(win)
-    b = find(img, "buy.png", 0.7)
+    b = None
+    for k in range(4):                            # a click is sometimes lost: click the auto-buy button again until the buy window shows up
+        click_n(win, ab[0], ab[1], 1.5)
+        img = shot(win)
+        b = find(img, "buy.png", 0.7)
+        if b is not None:
+            break
+        log("shop: auto-buy click %d did not open the buy window -> clicking again" % (k + 1))
+        time.sleep(0.8)
+        ab2 = find(shot(win), "auto_buy.png", 0.7)
+        if ab2 is not None:
+            ab = ab2
     if b is None:
         log("shop: buy button not found")
     else:
-        click_n(win, b[0], b[1], 2.0)
-        log("shop: purchase pressed")
+        for k in range(3):                        # press the buy button again if its window is still there afterwards
+            click_n(win, b[0], b[1], 2.0)
+            log("shop: purchase pressed")
+            b2 = find(shot(win), "buy.png", 0.7)
+            if b2 is None:
+                break
+            b = b2
+            log("shop: the buy window is still open -> pressing again")
     time.sleep(1.0)
     for _ in range(3):                            # ESC only while the shop is still open (never twice on the field screen)
         if not shop_open(shot(win)):
