@@ -140,6 +140,7 @@ def switch_character(win, log):
 
 # ---- which character is the MAIN one?  The companion panel under the HUD shows the NAME of the OTHER character:
 #      main in front -> it shows the sub's name, sub in front -> it shows the main's name. (Not the level: it changes.)
+_DIAG_AT = 0.0
 MAIN_FILE = "main_front.png"         # the panel name as it looks while the MAIN character is in front
 OTHER_FILE = "sub_front.png"         # the panel name as it looks while the SUB character is in front
 MAIN_BOX = (170, 190, 158, 206)      # y0, y1, x0, x1 in the normalized picture (the name text only, not "Lv.xx")
@@ -217,6 +218,18 @@ def ensure_main(win, log, hud_ok):
                     time.sleep(2.5)
         img = shot(win)
     m = is_main(img)
+    try:                                                   # diagnostics: what the check sees (rate limited)
+        c = _main_crop(img)
+        sm, so = _score(c, MAIN_FILE), _score(c, OTHER_FILE)
+        global _DIAG_AT
+        if time.time() - _DIAG_AT > (300 if m is None else 900):
+            _DIAG_AT = time.time()
+            log("main check: %s | main-picture score %s, sub-picture score %s | files: main=%s sub=%s" % (
+                {True: "MAIN in front", False: "SUB in front", None: "cannot tell"}[m],
+                "-" if sm is None else "%.2f" % sm, "-" if so is None else "%.2f" % so,
+                os.path.exists(MAIN_FILE), os.path.exists(OTHER_FILE)))
+    except Exception:
+        pass
     if m is None or m:
         return True
     for k in range(3):

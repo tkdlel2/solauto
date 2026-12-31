@@ -238,6 +238,12 @@ def watch(win, seconds, label):
         try:
             import revive
             if revive.dead_screen(img):                        # death screen: revive, restore the penalty, then walk back
+                now_t = time.time()
+                AH["deaths"] = [t for t in AH.get("deaths", []) if now_t - t < 1200] + [now_t]
+                if len(AH["deaths"]) >= 2 and AH.get("heal_bump", 0) < 20:
+                    AH["heal_bump"] = AH.get("heal_bump", 0) + 10
+                    log("died %d times in 20 min -> the return guard now starts earlier: +%d%% (HP below %s%%)"
+                        % (len(AH["deaths"]), AH["heal_bump"], min(90, int(CFG.get("heal_pct", 70)) + AH["heal_bump"])))
                 if revive.recover(win, log):
                     RETURNED.set()
                     return "returned"
@@ -286,6 +292,14 @@ def watch(win, seconds, label):
                     autohunt.start(win, log)
                     AH["same"] = 0
                     AH["last"] = None
+                if rg == AH.get("still_last"):                  # minutes the Nine has not changed at all (independent of the Y press)
+                    AH["still"] = AH.get("still", 0) + 1
+                else:
+                    AH["still"] = 0
+                AH["still_last"] = rg
+                if AH.get("retry_ground") and AH["still"] >= 5:   # 5 minutes without any change: probably standing in town
+                    AH["still"] = 0
+                    return "stuck"
             img = shot(win)
         learn_hud(img)
         f = hp_fraction(img)
@@ -593,7 +607,8 @@ def heal_guard(win, cfg, stop):
     (keyfocus). The guard checks that the return really started (loading picture). Only when the return did not start
     twice in a row (hunting may cancel the cast) it stops the auto hunting once with Y as the last resort."""
     import autohunt
-    pct = max(5, min(95, int(cfg.get("heal_pct", 70)))) / 100.0
+    base_pct = max(5, min(95, int(cfg.get("heal_pct", 70))))
+    pct = base_pct / 100.0
     presses = max(1, min(10, int(cfg.get("heal_presses", 3))))
     log("return guard on: HP below %d%% -> mouse click on the return scroll slot right away (F5 only as a backup)" % int(pct * 100))
     last = 0.0
@@ -602,6 +617,7 @@ def heal_guard(win, cfg, stop):
     while not stop.is_set():
         try:
             time.sleep(0.12)                                  # fast polling: only the cheap red-bar check runs every cycle
+            pct = min(90, base_pct + int(AH.get("heal_bump", 0))) / 100.0       # raised after repeated deaths
             if time.time() - last < 1.5 or RETURNED.is_set() or time.time() < GUARD_QUIET_UNTIL[0]:
                 continue
             f = hp_fast(win)                                  # small capture of the HP bar only
@@ -787,6 +803,8 @@ def hunt_only(cfg):
     except Exception as _e:
         log("diag failed: %r" % (_e,))
     log("=== HUNT ONLY (no collecting): grounds %s, dismantle when the bag is heavy or every %g..%g min (random) ===" % (gs, lo_m, hi_m))
+    AH["retry_ground"] = True                      # watch(): report 'stuck' when the Nine stays the same for 5 minutes
+    AH["still"] = 0
     tour = [int(x) for x in (cfg.get("tour") or [])] if cfg.get("tour_on") else []
     t_lo = float(cfg.get("tour_min_lo", cfg.get("tour_min", 15)))
     t_hi = max(t_lo, float(cfg.get("tour_min_hi", t_lo)))
@@ -845,6 +863,15 @@ def hunt_only(cfg):
             if v == "dead":
                 log("hunt only: dead -> the death screen handler takes over")
                 sleep_checked(5)
+                continue
+            if v == "stuck":
+                log("hunt only: the Nine did not change for 5 minutes -> going back to ground %d and hunting again" % g)
+                close_windows(win)
+                if GN.goto(win, g):
+                    autohunt.start(win, log)
+                    ground_start = max(ground_start, time.time() - 60)
+                else:
+                    log("hunt only: could not walk back to ground %d (will try again in 5 minutes)" % g)
                 continue
             if tour and time.time() - ground_start >= stay:
                 log("tour: %g min at ground %d are over -> one collecting round, then the next ground" % (stay / 60, g))
