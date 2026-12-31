@@ -70,12 +70,19 @@ def upload_once():
     try:
         sha = _api("GET", path, tok).get("sha")
     except urllib.error.HTTPError as e:
-        if e.code != 404:
+        if e.code not in (404, 409):          # 409 = the log repository is still empty (no file yet)
             return "http %s" % e.code
     body = {"message": "log " + pc_id(), "content": base64.b64encode(data.encode("utf-8")).decode()}
     if sha:
         body["sha"] = sha
-    _api("PUT", path, tok, body)
+    try:
+        _api("PUT", path, tok, body)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = e.read().decode("utf-8", "ignore")[:150]
+        except Exception:
+            msg = ""
+        return "http %s %s" % (e.code, msg)
     return "ok"
 
 
