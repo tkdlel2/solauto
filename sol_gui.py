@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "32"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "33"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -858,7 +858,10 @@ class App:
             if run and age is not None and age > 40:
                 txt, col, sub = "⚠ 반응 없음", "#6a1b9a", "%s 중 · 마지막 기록 %d분 전" % (name or "작업", age)
             elif run:
-                txt, col = "▶ 돌아가는 중", "#ef6c00"
+                # the big banner names the mode in its own colour: orange = quest hunt, blue = hunt here, green = collect / tour
+                txt, col = {"quest": ("▶ 퀘스트 사냥", "#ef6c00"), "here": ("▶ 여기서 사냥", "#1565c0"),
+                            "run": ("▶ 여기서 사냥", "#1565c0"), "collect": ("▶ 여기서 수집", "#2e7d32"),
+                            "tour": ("▶ 순회 수집", "#2e7d32")}.get(hm, ("▶ 돌아가는 중", "#ef6c00"))
                 sub = "%s%s" % (name or "작업", (" · 마지막 활동 %d분 전" % age) if age is not None else "")
             else:
                 txt, col, sub = "■ 정지됨", "#b71c1c", "시작하려면 아래 버튼 (Insert 키도 가능)"
