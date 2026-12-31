@@ -35,8 +35,27 @@ def save_token(t):
         f.write((t or "").strip())
 
 
+def name_file():
+    return os.path.join(_base(), "log_name.txt")
+
+
+def get_name():
+    try:
+        with open(name_file(), "r", encoding="utf-8") as f:
+            return re.sub(r"[^0-9A-Za-z가-힣_-]", "", f.read().strip())[:12]
+    except Exception:
+        return ""
+
+
+def save_name(n):
+    with open(name_file(), "w", encoding="utf-8") as f:
+        f.write(re.sub(r"[^0-9A-Za-z가-힣_-]", "", (n or "").strip())[:12])
+
+
 def pc_id():
-    return "PC-" + hashlib.sha1(socket.gethostname().encode("utf-8", "ignore")).hexdigest()[:6]
+    h = hashlib.sha1(socket.gethostname().encode("utf-8", "ignore")).hexdigest()[:6]
+    nm = get_name()
+    return ("PC%s-%s" % (nm, h)) if nm else ("PC-" + h)
 
 
 def _clean(text):

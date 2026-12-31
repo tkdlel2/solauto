@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "25"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "26"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -428,6 +428,8 @@ class App:
         self.v_boot = tk.BooleanVar(value=not os.path.exists(NO_AUTOSTART_FILE))
         tk.Checkbutton(topbar, text="윈도우 켜질 때\n자동 실행", variable=self.v_boot, command=self.toggle_boot,
                        font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
+        tk.Button(topbar, text="📤 로그\n보내기", font=("맑은 고딕", 11, "bold"), bg="#00897b", fg="white",
+                  command=self.log_send_now).pack(side="left", padx=4, pady=3)
         tk.Button(topbar, text="☁ 로그 올리기\n설정", font=("맑은 고딕", 10, "bold"), bg="#37474f", fg="white",
                   command=self.log_upload_setup).pack(side="left", padx=4, pady=3)
         try:
@@ -551,6 +553,21 @@ class App:
             self.ulog("numbered exe failed: %s" % e)
             return False
 
+    def log_send_now(self):
+        """The 'send log' button: uploads this computer's log right now so Claude can read it."""
+        try:
+            import log_upload
+            if not log_upload.get_token():
+                self.log_upload_setup()
+                return
+            self.status.set("로그를 보내는 중...")
+            self.root.update_idletasks()
+            r = log_upload.upload_once()
+            self.status.set("로그 보내기: " + ("성공 (%s)" % log_upload.pc_id() if r == "ok" else r))
+            tk.messagebox.showinfo("로그 보내기", ("보냈어요! (%s)\nClaude에게 \"로그 보냈어\"라고 말해 주세요." % log_upload.pc_id()) if r == "ok" else "결과: %s" % r)
+        except Exception as e:
+            tk.messagebox.showerror("로그 보내기", "실패: %r" % (e,))
+
     def log_upload_setup(self):
         """Paste the GitHub token once: from then on this computer uploads its log to the private log repository every 5 minutes."""
         try:
@@ -571,7 +588,7 @@ class App:
         w = tk.Toplevel(self.root)
         self._lu_win = w
         w.title("로그 올리기 설정")
-        w.geometry("560x230+200+200")
+        w.geometry("560x300+200+200")
         try:
             w.attributes("-topmost", True)
         except Exception:
@@ -582,6 +599,10 @@ class App:
                  font=("맑은 고딕", 11), justify="left").pack(padx=14, pady=(14, 6), anchor="w")
         ent = tk.Entry(w, show="*", font=("맑은 고딕", 12))
         ent.pack(fill="x", padx=14, pady=6)
+        tk.Label(w, text="이 컴퓨터 이름(번호) - 예: 3  (로그 파일 이름에 붙어요):", font=("맑은 고딕", 10)).pack(padx=14, anchor="w")
+        ent_n = tk.Entry(w, font=("맑은 고딕", 12), width=12)
+        ent_n.pack(padx=14, pady=4, anchor="w")
+        ent_n.insert(0, log_upload.get_name())
         out = tk.Label(w, text="", font=("맑은 고딕", 11, "bold"), fg="#1565c0", wraplength=520, justify="left")
         out.pack(padx=14, pady=6, anchor="w")
 
@@ -596,9 +617,16 @@ class App:
 
         def save():
             t = ent.get().strip()
+            try:
+                log_upload.save_name(ent_n.get())
+            except Exception:
+                pass
             if not t:
-                out.config(text="칸이 비어 있어요. 토큰을 붙여넣어 주세요.", fg="#c62828")
-                return
+                if have:
+                    t = log_upload.get_token()
+                else:
+                    out.config(text="칸이 비어 있어요. 토큰을 붙여넣어 주세요.", fg="#c62828")
+                    return
             out.config(text="저장하고 올려보는 중...", fg="#1565c0")
             w.update_idletasks()
             try:
