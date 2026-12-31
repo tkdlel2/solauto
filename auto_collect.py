@@ -264,7 +264,8 @@ def pick_return_ground(cfg):
     gs = [int(x) for x in cfg.get("return_grounds", []) if str(x).isdigit() and 1 <= int(x) <= 60]
     g = random.choice(gs) if gs else None
     if g:
-        log("return: walking back to ground %d (random pick of %s)" % (g, gs))
+        if not CFG.get("quest_mode"):
+            log("return: walking back to ground %d (random pick of %s)" % (g, gs))
     return g
 
 
