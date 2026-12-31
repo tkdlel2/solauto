@@ -152,11 +152,28 @@ QUEST_ROW = (195, 200)                 # normalized picture: first line of the q
 
 
 def click_quest(win):
-    """Quest mode: click the first quest line so the character walks to the quest and auto-hunts for it."""
+    """Quest mode: click the first quest line so the character walks to the quest and auto-hunts for it.
+    Checks that hunting really started (ON banner or the Nine changing); clicks again (also slightly different spots), last resort Y."""
     import fav_cleanup as FC
+    import autohunt
     close_windows(win)
-    log("quest mode: clicking the first quest line -> the character goes back to the quest")
-    FC.click_n(win, QUEST_ROW[0], QUEST_ROW[1], pause=2.0)
+    spots = [QUEST_ROW, (QUEST_ROW[0] + 40, QUEST_ROW[1] - 6), (QUEST_ROW[0] - 20, QUEST_ROW[1] + 8)]
+    ok = False
+    for k, (x, y) in enumerate(spots):
+        log("quest mode: clicking the first quest line (try %d, spot %d,%d) -> the character goes to the quest" % (k + 1, x, y))
+        FC.click_n(win, x, y, pause=2.0)
+        sleep_checked(8)                                 # walking / loading
+        try:
+            ok = bool(autohunt.banner(shot(win))) or hunting_by_nine(win, tries=3, gap=10)
+        except Exception:
+            ok = False
+        if ok:
+            log("quest mode: the character is hunting the quest again")
+            break
+        log("quest mode: no sign of hunting after the click")
+    if not ok:
+        log("quest mode: still nothing -> pressing Y (auto hunt) as the last resort")
+        autohunt.start(win, log)
     AH["same"] = 0
     AH["last"] = None
     AH["still"] = 0
@@ -833,6 +850,8 @@ def hunt_only(cfg):
         log("=== TOUR: grounds %s in this order, %g..%g min each at random (hunting + collecting Unengraved/Engraved, up to +%s, %s item(s) per try) ===" % (tour, t_lo, t_hi, cfg.get("max_enhance_level"), cfg.get("bulk_items")))
     try:
         g = tour[0] if tour else random.choice(gs)
+        if cfg.get("quest_mode"):
+            log("=== QUEST HUNT: after every HP return / 5 min without change the first quest line is clicked again ===")
         if cfg.get("start_here"):
             log("hunt only: starting right here (no walking first)")
             if hunting_by_nine(win):
