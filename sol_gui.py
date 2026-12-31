@@ -15,6 +15,7 @@ import threading
 import time
 import traceback
 import tkinter as tk
+import tkinter.messagebox
 from tkinter import ttk
 
 if sys.stdout is None:                              # windowed .exe has no console
@@ -135,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "23"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "24"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -419,6 +420,7 @@ class App:
                   height=2, command=self.go_mini).pack(side="left", fill="x", expand=True, padx=4, pady=3)
         tk.Button(topbar, text="📋 로그 복사", font=("맑은 고딕", 13, "bold"), bg="#ef6c00", fg="white",
                   height=2, command=self.copy_log).pack(side="left", padx=4, pady=3)
+        self._lu_win = None
         self.v_ins = tk.BooleanVar(value=not os.path.exists(NO_INSERT_FILE))
         tk.Checkbutton(topbar, text="Insert 키로\n시작", variable=self.v_ins, command=self.toggle_ins,
                        font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
@@ -550,20 +552,66 @@ class App:
 
     def log_upload_setup(self):
         """Paste the GitHub token once: from then on this computer uploads its log to the private log repository every 5 minutes."""
-        import log_upload
-        from tkinter import simpledialog, messagebox
-        have = bool(log_upload.get_token())
-        t = simpledialog.askstring("로그 올리기 설정", ("이미 토큰이 저장돼 있어요. 바꾸려면 새 토큰을 붙여넣고, 그대로 두려면 취소.\n" if have else "")
-                                   + "GitHub 토큰(github_pat_... 로 시작)을 붙여넣으세요:", show="*", parent=self.root)
-        if not t or not t.strip():
-            return
-        log_upload.save_token(t)
         try:
-            r = log_upload.upload_once()
+            import log_upload
         except Exception as e:
-            r = "실패: %s" % e
-        log_upload.start()
-        messagebox.showinfo("로그 올리기", "결과: %s\n(ok 면 성공, 이후 5분마다 자동으로 올라가요)" % r, parent=self.root)
+            try:
+                tk.messagebox.showerror("로그 올리기", "기능을 불러오지 못했어요: %r\n(자동 업데이트가 끝난 뒤 다시 눌러 보세요)" % (e,))
+            except Exception:
+                pass
+            return
+        try:
+            old = self._lu_win
+            if old is not None and old.winfo_exists():
+                old.lift()
+                return
+        except Exception:
+            pass
+        w = tk.Toplevel(self.root)
+        self._lu_win = w
+        w.title("로그 올리기 설정")
+        w.geometry("560x230+200+200")
+        try:
+            w.attributes("-topmost", True)
+        except Exception:
+            pass
+        have = bool(log_upload.get_token())
+        tk.Label(w, text=("이미 토큰이 저장돼 있어요. 바꾸려면 새 토큰을 붙여넣으세요.\n" if have else "")
+                 + "GitHub 토큰(github_pat_ 로 시작)을 아래 칸에 붙여넣고 [저장]을 누르세요.",
+                 font=("맑은 고딕", 11), justify="left").pack(padx=14, pady=(14, 6), anchor="w")
+        ent = tk.Entry(w, show="*", font=("맑은 고딕", 12))
+        ent.pack(fill="x", padx=14, pady=6)
+        out = tk.Label(w, text="", font=("맑은 고딕", 11, "bold"), fg="#1565c0", wraplength=520, justify="left")
+        out.pack(padx=14, pady=6, anchor="w")
+
+        def paste_it(event=None):
+            try:
+                ent.insert("insert", w.clipboard_get().strip())
+            except Exception:
+                pass
+            return "break"
+        ent.bind("<Control-v>", paste_it)
+        ent.bind("<Control-V>", paste_it)
+
+        def save():
+            t = ent.get().strip()
+            if not t:
+                out.config(text="칸이 비어 있어요. 토큰을 붙여넣어 주세요.", fg="#c62828")
+                return
+            out.config(text="저장하고 올려보는 중...", fg="#1565c0")
+            w.update_idletasks()
+            try:
+                log_upload.save_token(t)
+                r = log_upload.upload_once()
+                log_upload.start()
+            except Exception as e:
+                r = "실패: %r" % (e,)
+            if r == "ok":
+                out.config(text="ok - 성공! 이후 5분마다 자동으로 올라가요. 이 창은 닫아도 돼요.", fg="#2e7d32")
+            else:
+                out.config(text="결과: %s" % r, fg="#c62828")
+        tk.Button(w, text="저장", font=("맑은 고딕", 12, "bold"), bg="#2e7d32", fg="white", command=save).pack(pady=8, ipadx=24)
+        ent.focus_set()
 
     def idle_update(self):
         """Every 5 minutes while NOTHING is running: fetch updates and restart by itself if this window changed.
