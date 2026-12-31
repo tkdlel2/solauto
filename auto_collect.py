@@ -183,7 +183,7 @@ def _gkey(win, key):
     except Exception:
         pass
     pyautogui.keyDown(key)
-    sleep_checked(0.12)
+    time.sleep(0.1)                   # NOT sleep_checked (it sleeps a full second -> key auto-repeat toggles the panel again)
     pyautogui.keyUp(key)
 
 
