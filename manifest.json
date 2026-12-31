@@ -1,6 +1,6 @@
 {
  "files": {
-  "auto_collect.py": "57af59e7ea0b543339fcf11b3cfba25c79f755800d63893d22c3ef6cffcdff2a",
+  "auto_collect.py": "ec37c5461871e4a926de9dc45cdefa53a2cc85870d19b0c92f9d30a834106f51",
   "autohunt.py": "8984cdb0d67143cc1ebe362ff842f008a3fb555d98416900c8d178a3d58a0b9d",
   "bot.py": "7d154e18ad1ab3310817eda2788b0dd9aa77921b84a1e390011cf296240abd60",
   "collect_plan.py": "10613bf3a9f7279d63b54817fdbf526eb1c7f76c2ac8bc798596a5e0d47ea4d9",
@@ -22,7 +22,7 @@
   "revive.py": "2f23d45eb217d64b2acc7d3ae364f10a71ee28685884ee30b53b4af829be19e5",
   "round_runner.py": "3d8b91a3c2cbcc9fff8a332b42942403c6e93c3bc4009f40ac94581e906580dc",
   "rr_fix.py": "7ecc8ea25fecd1ec65af7aebff59079f9ce88e2ee19ea96203444950bc24b100",
-  "sol_gui.py": "3e73e2a3853843e99b1f7bb839bf4b6ef965cbfa728098bae523c61626bfb763",
+  "sol_gui.py": "03220a5fabb30c48bd49c5f80a0f53b734d7930eaabc5dee6b012c2b5d763e83",
   "town_shop.py": "606c9615fd80a61b025a977d39a60c49c5393d50ae7bdc3cda2ac803ba108042",
   "updater.py": "f11d541b4f34549593f3c052d7a5903a2b2b3248cf28deec566910ee889006d0",
   "weight.py": "da6ab43ec82b334031a50b5f3fb5b9ef8a73299b9f6e3198e9e27ff08ad502a0",

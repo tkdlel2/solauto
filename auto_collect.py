@@ -157,7 +157,9 @@ def click_quest(win):
     import fav_cleanup as FC
     import autohunt
     close_windows(win)
-    spots = [QUEST_ROW, (QUEST_ROW[0] + 40, QUEST_ROW[1] - 6), (QUEST_ROW[0] - 20, QUEST_ROW[1] + 8)]
+    row = max(1, min(3, int(CFG.get("quest_row", 1) or 1)))
+    qy = QUEST_ROW[1] + (row - 1) * 52               # the quest lines on the left of the HUD are ~52 apart (normalized)
+    spots = [(QUEST_ROW[0], qy), (QUEST_ROW[0] + 40, qy - 6), (QUEST_ROW[0] - 20, qy + 8)]
     ok = False
     for k, (x, y) in enumerate(spots):
         log("quest mode: clicking the first quest line (try %d, spot %d,%d) -> the character goes to the quest" % (k + 1, x, y))
@@ -243,6 +245,11 @@ def companion_recover(win, cfg):
         revive.ensure_main(win, log, hud_present)
     except Exception as e:
         log("main character check failed: %s" % e)
+    if cfg.get("quest_mode"):
+        try:
+            click_quest(win)                       # quest hunt: the main character goes back to its quest
+        except Exception as e:
+            log("quest click failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return True
 
