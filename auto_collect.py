@@ -216,6 +216,7 @@ def click_quest(win):
 def after_return(win, cfg):
     """The character used the return scroll (F5) and stands in town: wait for the cast, buy new scrolls, and the caller walks back."""
     log("returned to town (HP guard) -> waiting for the teleport")
+    GUARD_QUIET_UNTIL[0] = time.time() + 240      # in town the HP bar is still low: the guard must not read a second return scroll while shop/bag work runs
     for _ in range(20):
         time.sleep(1.0)
         pyautogui.moveRel(0, 0)
@@ -976,11 +977,13 @@ def hunt_only(cfg):
                         if AH.pop("start_cycle", False):
                             try:
                                 log("quest mode: bag work in town before going back to the quest")
+                                GUARD_QUIET_UNTIL[0] = time.time() + 240
                                 RR.run_round(win, fcfg)
                             except Exception as e:
                                 log("quest mode: bag work failed: %s" % e)
                             close_windows(win)
                         click_quest(win)
+                        GUARD_QUIET_UNTIL[0] = time.time() + 20
                     elif GN.goto(win, g):
                         autohunt.start(win, log)
                     last_round = time.time()
