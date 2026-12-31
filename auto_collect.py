@@ -278,11 +278,6 @@ def companion_recover(win, cfg):
         revive.ensure_main(win, log, hud_present)
     except Exception as e:
         log("main character check failed: %s" % e)
-    if cfg.get("quest_mode"):
-        try:
-            click_quest(win)                       # quest hunt: the main character goes back to its quest
-        except Exception as e:
-            log("quest click failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return True
 
@@ -344,6 +339,7 @@ def watch(win, seconds, label):
                 AH["peek_next"] = time.time() + 300
                 AH["main_next"] = 0
                 log("quest mode: F9 -> looking at the character panel (main character / other character alive?)")
+                AH["peek_t0"] = time.time()
                 pyautogui.press("f9")
                 sleep_checked(1.2)
                 peek = True
@@ -362,6 +358,8 @@ def watch(win, seconds, label):
             if run_checks and hud_present(img) and revive.companion_dead(img):
                 companion_recover(win, CFG)
                 AH["next"] = time.time() + 60
+                if CFG.get("quest_mode"):
+                    click_quest(win)                         # the switch (and back) cleared the quest selection
                 if peek:
                     pyautogui.press("f6")                    # quest list back
                     sleep_checked(1.0)
@@ -373,6 +371,13 @@ def watch(win, seconds, label):
             sleep_checked(1.0)
             log("quest mode: F6 -> quest list is back")
             img = shot(win)
+            try:
+                import revive as _rv
+                if _rv.SWITCH_AT >= AH.get("peek_t0", 0):
+                    log("quest mode: the character was switched -> the quest selection is gone, clicking the quest line again")
+                    click_quest(win)
+            except Exception as e:
+                log("quest mode: re-click after the switch failed: %s" % e)
         if time.time() >= AH["next"] and hud_present(img):      # hunting check: the Nine must change while the character hunts
             AH["next"] = time.time() + 60
             rg = nine_range(win)
@@ -965,6 +970,13 @@ def hunt_only(cfg):
                     click_quest(win)
             except Exception as e:
                 log("quest mode: start return failed: %s" % e)
+        elif cfg.get("quest_mode"):
+            try:
+                if not hunting_by_nine(win):
+                    log("quest mode: restarted and the Nine does not change -> clicking the quest line (a character switch clears it)")
+                    click_quest(win)
+            except Exception as e:
+                log("quest mode: restart check failed: %s" % e)
         last_round = time.time()
         ground_start = time.time()
         while True:

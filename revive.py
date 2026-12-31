@@ -128,6 +128,9 @@ def companion_dead(img):
     return _crop_find(img, "comp_dead.png", 0.75) is not None or _crop_find(img, "comp_wait.png", 0.75) is not None
 
 
+SWITCH_AT = 0.0                       # when the character was switched last (quest mode clicks the quest again after a switch)
+
+
 def switch_character(win, log):
     f = _crop_find(shot(win), "comp_switch.png", 0.62)
     if f is None:
@@ -135,6 +138,8 @@ def switch_character(win, log):
         return False
     click_n(win, f[0], f[1], 4.0)
     log("switched character")
+    global SWITCH_AT
+    SWITCH_AT = time.time()
     return True
 
 
