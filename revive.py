@@ -63,8 +63,12 @@ def do_one(win, log):
 
 
 def restore_penalty(win, log):
-    img = shot(win)
-    icon = TS.find(img, "restore_icon.png", 0.8)
+    icon = None
+    for _ in range(8):                               # the icon appears a few seconds after the revive: look for ~16 s before concluding there is nothing
+        icon = TS.find(shot(win), "restore_icon.png", 0.8)
+        if icon is not None:
+            break
+        time.sleep(2.0)
     if icon is None:
         log("restore: no death penalty icon (nothing to restore)")
         return True
@@ -96,6 +100,11 @@ def restore_penalty(win, log):
 
 def recover(win, log):
     log("the character died -> reviving")
+    try:                                             # the HP guard must not click the scroll slot while the revive / restore windows are open
+        import auto_collect as _ac
+        _ac.GUARD_QUIET_UNTIL[0] = time.time() + 120
+    except Exception:
+        pass
     if not revive(win, log):
         return False
     try:
