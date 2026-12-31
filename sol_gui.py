@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "26"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "27"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -790,8 +790,12 @@ class App:
                 self.sub_btn.pack(fill="x", padx=9, pady=(0, 4))
                 tk.Label(m, textvariable=self.status, font=("맑은 고딕", 11, "bold"), anchor="w", justify="left",
                          wraplength=520).pack(fill="x", padx=10, pady=(0, 6))
-                tk.Button(m, text="📋 로그 복사", font=("맑은 고딕", 11, "bold"), bg="#ef6c00", fg="white",
-                          command=self.copy_log).pack(fill="x", padx=9, pady=(0, 8))
+                lf = tk.Frame(m)
+                lf.pack(fill="x", padx=9, pady=(0, 8))
+                tk.Button(lf, text="📤 로그 보내기 (Claude가 확인)", font=("맑은 고딕", 11, "bold"), bg="#00897b", fg="white",
+                          command=self.log_send_now).pack(side="left", fill="x", expand=True, padx=(0, 4))
+                tk.Button(lf, text="📋 로그 복사", font=("맑은 고딕", 11, "bold"), bg="#ef6c00", fg="white",
+                          command=self.copy_log).pack(side="left", fill="x", expand=True)
                 m.protocol("WM_DELETE_WINDOW", self.go_big)
                 self.mini = m
             self.mini.geometry("+%d+%d" % (x, y))
