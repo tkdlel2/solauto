@@ -148,6 +148,34 @@ RETURNED = threading.Event()        # set by the heal guard after it pressed F5 
 GUARD_QUIET_UNTIL = [0.0]
 
 
+def start_return(win):
+    """Quest mode, started by the button: go to town first (return scroll) so shop / bag work happens before the quest hunt."""
+    from fav_cleanup import click_n
+    log("quest mode: starting with a return to town (shop + bag), then back to the quest")
+    for attempt in range(2):
+        for _ in range(5):
+            click_n(win, SCROLL_SLOT[0], SCROLL_SLOT[1], 0.12)
+        t0 = time.time()
+        while time.time() - t0 < 18:
+            sleep_checked(0.5)
+            if not hud_present(shot(win)):
+                RETURNED.set()                       # same path as an HP return: after_return buys scrolls, then the quest line is clicked
+                AH["start_cycle"] = True
+                return True
+        if attempt == 0:
+            log("quest mode: the click did not start the return -> pressing F5 once")
+            pyautogui.press("f5")
+            t0 = time.time()
+            while time.time() - t0 < 18:
+                sleep_checked(0.5)
+                if not hud_present(shot(win)):
+                    RETURNED.set()
+                    AH["start_cycle"] = True
+                    return True
+    log("quest mode: the return did not start (maybe already in town) -> clicking the quest line now")
+    return False
+
+
 QUEST_ROW = (195, 200)                 # normalized picture: first line of the quest list on the left of the HUD
 
 
@@ -930,6 +958,12 @@ def hunt_only(cfg):
                     g = random.choice(gs)
         if not skip_y:
             autohunt.start(win, log)
+        if cfg.get("quest_mode") and cfg.get("fresh_start"):
+            try:
+                if not start_return(win):
+                    click_quest(win)
+            except Exception as e:
+                log("quest mode: start return failed: %s" % e)
         last_round = time.time()
         ground_start = time.time()
         while True:
@@ -939,6 +973,13 @@ def hunt_only(cfg):
                     g = after_return(win, cfg) or (tour[t_idx] if tour else random.choice(gs))
                     if cfg.get("quest_mode"):
                         sleep_checked(2)
+                        if AH.pop("start_cycle", False):
+                            try:
+                                log("quest mode: bag work in town before going back to the quest")
+                                RR.run_round(win, fcfg)
+                            except Exception as e:
+                                log("quest mode: bag work failed: %s" % e)
+                            close_windows(win)
                         click_quest(win)
                     elif GN.goto(win, g):
                         autohunt.start(win, log)
