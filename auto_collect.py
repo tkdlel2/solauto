@@ -148,6 +148,20 @@ RETURNED = threading.Event()        # set by the heal guard after it pressed F5 
 GUARD_QUIET_UNTIL = [0.0]
 
 
+QUEST_ROW = (195, 200)                 # normalized picture: first line of the quest list on the left of the HUD
+
+
+def click_quest(win):
+    """Quest mode: click the first quest line so the character walks to the quest and auto-hunts for it."""
+    import fav_cleanup as FC
+    close_windows(win)
+    log("quest mode: clicking the first quest line -> the character goes back to the quest")
+    FC.click_n(win, QUEST_ROW[0], QUEST_ROW[1], pause=2.0)
+    AH["same"] = 0
+    AH["last"] = None
+    AH["still"] = 0
+
+
 def after_return(win, cfg):
     """The character used the return scroll (F5) and stands in town: wait for the cast, buy new scrolls, and the caller walks back."""
     log("returned to town (HP guard) -> waiting for the teleport")
@@ -850,7 +864,10 @@ def hunt_only(cfg):
                 v = watch(win, 120, g)
                 if v == "returned":
                     g = after_return(win, cfg) or (tour[t_idx] if tour else random.choice(gs))
-                    if GN.goto(win, g):
+                    if cfg.get("quest_mode"):
+                        sleep_checked(2)
+                        click_quest(win)
+                    elif GN.goto(win, g):
                         autohunt.start(win, log)
                     last_round = time.time()
                     continue
@@ -867,7 +884,9 @@ def hunt_only(cfg):
             if v == "stuck":
                 log("hunt only: the Nine did not change for 5 minutes -> going back to ground %d and hunting again" % g)
                 close_windows(win)
-                if GN.goto(win, g):
+                if cfg.get("quest_mode"):
+                    click_quest(win)
+                elif GN.goto(win, g):
                     autohunt.start(win, log)
                     ground_start = max(ground_start, time.time() - 60)
                 else:

@@ -135,7 +135,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "21"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "22"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -677,6 +677,7 @@ class App:
                     ("▶ 여기서 사냥", "#1565c0", lambda: self.run_test(self.tlog_h, self._job_hunt, "here")),
                     ("▶ 여기서 수집", "#00838f", lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")),
                     ("▶ 순회 수집", "#6a1b9a", lambda: self.run_test(self.tlog_h, self._job_hunt, "tour")),
+                    ("▶ 퀘스트 사냥", "#ef6c00", lambda: self.run_test(self.tlog_h, self._job_hunt, "quest")),
                     ("■ 중지", "#c62828", self.stop_now),
                     ("▲ 크게", "#455a64", self.go_big),
                 )
@@ -729,7 +730,7 @@ class App:
             except Exception:
                 pass
             hm = getattr(self, "hunt_mode", None)
-            name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집", "tour": "순회 수집"}.get(hm, "수집" if run and not hm else "")
+            name = {"run": "사냥", "here": "여기서 사냥", "collect": "여기서 수집", "tour": "순회 수집", "quest": "퀘스트 사냥"}.get(hm, "수집" if run and not hm else "")
             try:
                 age = (time.time() - os.path.getmtime(os.path.join(BASE, "bot_log.txt"))) / 60.0
             except Exception:
@@ -1257,6 +1258,7 @@ class App:
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
         ttk.Button(hr, text="★ 지금 캐릭터를 메인으로 기억", command=self.learn_main_now).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         ttk.Button(hr, text="▶ 여기서 수집 (비각인/각인)", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
+        ttk.Button(hr, text="▶ 퀘스트 사냥", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "quest")).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         ttk.Button(hr, text="■ 중지 (Delete 키)", command=self.stop_now).pack(side="left", padx=(10, 0), ipadx=12, ipady=8)
         ttk.Label(hr, text="  이어서 시작: Insert 키 (이 탭을 보고 있을 때)", font=("Malgun Gothic", 10), foreground="#044").pack(side="left")
         self.tlog_h = tk.Text(ph, height=9, state="disabled", font=("Consolas", 9), bg="#111", fg="#ddd")
@@ -1434,7 +1436,8 @@ class App:
                 json.dump({"hunt": mode, "ts": time.time()}, f)
         except Exception:
             pass
-        c["start_here"] = mode in ("here", "collect")
+        c["start_here"] = mode in ("here", "collect", "quest")
+        c["quest_mode"] = (mode == "quest")
         c["collect_here"] = (mode in ("collect", "tour"))
         c["tour_on"] = (mode == "tour")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
