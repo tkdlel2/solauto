@@ -194,9 +194,12 @@ def is_main(img):
     o = _score(c, OTHER_FILE)
     if m is None:
         return None
-    if m >= 0.6 and (o is None or m > o):
+    if o is None:
+        return True if m >= 0.6 else None
+    # both pictures known: the clearly closer one wins (the live panel text changes a little, so the scores float around 0.4-0.6)
+    if m >= 0.45 and m - o >= 0.10:
         return True
-    if o is not None and o >= 0.6 and o > m:
+    if o >= 0.45 and o - m >= 0.10:
         return False
     return None
 
@@ -232,15 +235,18 @@ def ensure_main(win, log, hud_ok):
         pass
     if m is None or m:
         return True
+    switched = False
     for k in range(3):
         log("the other character is in front -> switching back to the main character (try %d)" % (k + 1))
         if not switch_character(win, log):
             time.sleep(3.0)
-            continue
+            continue                                       # the button was not found: nothing switched, a retry is safe
+        switched = True
         time.sleep(2.5)
         m = is_main(shot(win))
         if m is True:
             log("main character is in front again")
             return True
-    log("could not get the main character back in front")
+        break                                              # switched once: never toggle again (an even number of toggles ends where it began)
+    log("could not get the main character back in front%s" % (" (switched once, result unclear -> left as it is)" if switched else ""))
     return False
