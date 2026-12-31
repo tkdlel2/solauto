@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "27"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "28"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -563,6 +563,8 @@ class App:
             self.status.set("로그를 보내는 중...")
             self.root.update_idletasks()
             r = log_upload.upload_once()
+            if r == "ok":
+                log_upload.upload_shot()
             self.status.set("로그 보내기: " + ("성공 (%s)" % log_upload.pc_id() if r == "ok" else r))
             tk.messagebox.showinfo("로그 보내기", ("보냈어요! (%s)\nClaude에게 \"로그 보냈어\"라고 말해 주세요." % log_upload.pc_id()) if r == "ok" else "결과: %s" % r)
         except Exception as e:

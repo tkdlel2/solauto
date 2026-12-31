@@ -73,6 +73,44 @@ def _api(method, path, token, body=None):
         return json.loads(r.read().decode())
 
 
+def upload_shot():
+    """The latest picture of the GAME window only (never the whole desktop) -> logs/<pc>.jpg"""
+    tok = get_token()
+    if not tok:
+        return "no token"
+    try:
+        import io
+        import pygetwindow as gw
+        from PIL import ImageGrab
+        ws = [w for w in gw.getWindowsWithTitle("SOL") if "enchant" in (w.title or "").lower() and w.width > 300]
+        if not ws:
+            return "no game window"
+        w = ws[0]
+        im = ImageGrab.grab(bbox=(max(0, w.left), max(0, w.top), w.left + w.width, w.top + w.height)).convert("RGB")
+        if im.width > 1000:
+            im = im.resize((1000, int(im.height * 1000 / im.width)))
+        bio = io.BytesIO()
+        im.save(bio, "JPEG", quality=70)
+        path = "logs/%s.jpg" % pc_id()
+        sha = None
+        try:
+            sha = _api("GET", path, tok).get("sha")
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 409):
+                return "http %s" % e.code
+        body = {"message": "shot " + pc_id(), "content": base64.b64encode(bio.getvalue()).decode()}
+        if sha:
+            body["sha"] = sha
+        _api("PUT", path, tok, body)
+        return "ok"
+    except Exception as e:
+        return "shot failed: %r" % (e,)
+
+
+ERR_WORDS = ("Traceback", "error", "failed", "실패", "did not start", "could not", "screen grab failed", "returned to town",
+             "died", "stuck", "no sign of hunting", "still nothing")
+
+
 def upload_once():
     tok = get_token()
     if not tok:
@@ -106,17 +144,40 @@ def upload_once():
 
 
 def _loop():
-    last = None
+    """Every minute: new error-like lines in the log -> send log + game picture right away (at most every 10 min);
+    otherwise the log goes up every 5 minutes while it changes."""
+    last_sig = None
+    last_n = None
+    last_up = 0.0
+    last_err = 0.0
     while True:
         try:
             p = os.path.join(_base(), "bot_log.txt")
-            sig = os.path.getmtime(p) if os.path.exists(p) else None
-            if get_token() and sig != last:
-                if upload_once() == "ok":
-                    last = sig
+            if get_token() and os.path.exists(p):
+                sig = os.path.getmtime(p)
+                if sig != last_sig:
+                    with open(p, "r", encoding="utf-8", errors="replace") as f:
+                        lines = f.read().splitlines()
+                    n = len(lines)
+                    new = lines[last_n:] if last_n is not None and n >= last_n else []
+                    bad = [x for x in new if any(w in x for w in ERR_WORDS) and "returned to town" not in x]
+                    now = time.time()
+                    if bad and now - last_err > 600:
+                        if upload_once() == "ok":
+                            upload_shot()
+                            last_err = last_up = now
+                            last_sig, last_n = sig, n
+                    elif now - last_up > 300:
+                        if upload_once() == "ok":
+                            last_up = now
+                            last_sig, last_n = sig, n
+                    else:
+                        pass
+                    if last_n is None:
+                        last_n = n
         except Exception:
             pass
-        time.sleep(300)
+        time.sleep(60)
 
 
 def start():
