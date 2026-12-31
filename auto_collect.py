@@ -226,6 +226,16 @@ def click_quest(win):
     import fav_cleanup as FC
     import autohunt
     close_windows(win)
+    t_hp = time.time()                         # never walk out to hunt with a nearly empty HP bar (a freshly revived character): rest in town first
+    low_logged = False
+    while time.time() - t_hp < 120:
+        f_hp = hp_fast(win)
+        if f_hp is None or f_hp >= 0.5:
+            break
+        if not low_logged:
+            log("quest mode: HP %d%% is too low to go hunting -> resting first (up to 2 min)" % int(f_hp * 100))
+            low_logged = True
+        sleep_checked(3.0)
     show_companion(win)                        # F9 / F6 are checked: a missed key must not leave the quest list closed
     show_quest(win)
     row = max(1, min(3, int(CFG.get("quest_row", 1) or 1)))

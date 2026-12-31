@@ -35,6 +35,23 @@ def find(img, name, thr=0.72):
             best = (loc[0] + tt.shape[1] // 2, loc[1] + tt.shape[0] // 2, float(mx))
     if best is not None and best[2] >= thr:
         return best
+    # fallback: grayscale (a low-HP red screen tint spoils the colour match; the shapes are still there)
+    try:
+        g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        gt = cv2.cvtColor(t, cv2.COLOR_BGR2GRAY)
+        gbest = None
+        for s in SCALES:
+            tt = cv2.resize(gt, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s != 1.0 else gt
+            if tt.shape[0] >= g.shape[0] or tt.shape[1] >= g.shape[1]:
+                continue
+            r = cv2.matchTemplate(g, tt, cv2.TM_CCOEFF_NORMED)
+            _, mx, _, loc = cv2.minMaxLoc(r)
+            if gbest is None or mx > gbest[2]:
+                gbest = (loc[0] + tt.shape[1] // 2, loc[1] + tt.shape[0] // 2, float(mx))
+        if gbest is not None and gbest[2] >= max(thr, 0.75):
+            return gbest
+    except Exception:
+        pass
     return None
 
 
