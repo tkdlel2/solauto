@@ -135,7 +135,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "22"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "23"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -425,6 +425,13 @@ class App:
         self.v_boot = tk.BooleanVar(value=not os.path.exists(NO_AUTOSTART_FILE))
         tk.Checkbutton(topbar, text="윈도우 켜질 때\n자동 실행", variable=self.v_boot, command=self.toggle_boot,
                        font=("맑은 고딕", 10, "bold")).pack(side="left", padx=4, pady=3)
+        tk.Button(topbar, text="☁ 로그 올리기\n설정", font=("맑은 고딕", 10, "bold"), bg="#37474f", fg="white",
+                  command=self.log_upload_setup).pack(side="left", padx=4, pady=3)
+        try:
+            import log_upload
+            log_upload.start()
+        except Exception:
+            pass
         main = ttk.Frame(self.nb)
         self.nb.add(main, text="  고급: 메인  ")
         fp = ttk.LabelFrame(main, text="창 위치 (이 조작창을 화면 모서리로 옮김)")
@@ -540,6 +547,23 @@ class App:
         except Exception as e:
             self.ulog("numbered exe failed: %s" % e)
             return False
+
+    def log_upload_setup(self):
+        """Paste the GitHub token once: from then on this computer uploads its log to the private log repository every 5 minutes."""
+        import log_upload
+        from tkinter import simpledialog, messagebox
+        have = bool(log_upload.get_token())
+        t = simpledialog.askstring("로그 올리기 설정", ("이미 토큰이 저장돼 있어요. 바꾸려면 새 토큰을 붙여넣고, 그대로 두려면 취소.\n" if have else "")
+                                   + "GitHub 토큰(github_pat_... 로 시작)을 붙여넣으세요:", show="*", parent=self.root)
+        if not t or not t.strip():
+            return
+        log_upload.save_token(t)
+        try:
+            r = log_upload.upload_once()
+        except Exception as e:
+            r = "실패: %s" % e
+        log_upload.start()
+        messagebox.showinfo("로그 올리기", "결과: %s\n(ok 면 성공, 이후 5분마다 자동으로 올라가요)" % r, parent=self.root)
 
     def idle_update(self):
         """Every 5 minutes while NOTHING is running: fetch updates and restart by itself if this window changed.
