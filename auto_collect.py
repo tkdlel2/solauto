@@ -176,6 +176,41 @@ def start_return(win):
     return False
 
 
+def _gkey(win, key):
+    """A key press the game really sees: game window in front, key held for a moment (a 0-ms tap is sometimes missed)."""
+    try:
+        focus_game(win)
+    except Exception:
+        pass
+    pyautogui.keyDown(key)
+    sleep_checked(0.12)
+    pyautogui.keyUp(key)
+
+
+def show_companion(win):
+    """F9 -> the character panel (the 'switch' button visible). F9 closes it when it is already open, so look after every press."""
+    import revive
+    for k in range(3):
+        _gkey(win, "f9")
+        sleep_checked(1.2)
+        if revive._crop_find(shot(win), "comp_switch.png", 0.62) is not None:
+            return True
+        log("quest mode: F9 did not show the character panel (try %d)" % (k + 1))
+    return False
+
+
+def show_quest(win):
+    """F6 -> the quest list (the character panel is gone). Checked after every press, retried when the panel is still there."""
+    import revive
+    for k in range(3):
+        _gkey(win, "f6")
+        sleep_checked(1.0)
+        if revive._crop_find(shot(win), "comp_switch.png", 0.62) is None:
+            return True
+        log("quest mode: F6 did not bring the quest list back (try %d)" % (k + 1))
+    return False
+
+
 QUEST_ROW = (195, 200)                 # normalized picture: first line of the quest list on the left of the HUD
 
 
@@ -185,10 +220,8 @@ def click_quest(win):
     import fav_cleanup as FC
     import autohunt
     close_windows(win)
-    pyautogui.press("f9")                      # F9 shows the character panel (or closes it), F6 then always shows the quest list
-    sleep_checked(0.8)
-    pyautogui.press("f6")
-    sleep_checked(1.2)
+    show_companion(win)                        # F9 / F6 are checked: a missed key must not leave the quest list closed
+    show_quest(win)
     row = max(1, min(3, int(CFG.get("quest_row", 1) or 1)))
     qy = QUEST_ROW[1] + (row - 1) * 52               # the quest lines on the left of the HUD are ~52 apart (normalized)
     spots = [(QUEST_ROW[0], qy), (QUEST_ROW[0] + 40, qy - 6), (QUEST_ROW[0] - 20, qy + 8)]
@@ -340,8 +373,10 @@ def watch(win, seconds, label):
                 AH["main_next"] = 0
                 log("quest mode: F9 -> looking at the character panel (main character / other character alive?)")
                 AH["peek_t0"] = time.time()
-                pyautogui.press("f9")
-                sleep_checked(1.2)
+                if not show_companion(win):
+                    log("quest mode: the character panel did not open -> skipping this check")
+                    show_quest(win)
+                    continue
                 peek = True
                 img = shot(win)
         run_checks = (not CFG.get("quest_mode")) or peek
@@ -361,15 +396,13 @@ def watch(win, seconds, label):
                 if CFG.get("quest_mode"):
                     click_quest(win)                         # the switch (and back) cleared the quest selection
                 if peek:
-                    pyautogui.press("f6")                    # quest list back
-                    sleep_checked(1.0)
+                    show_quest(win)                          # quest list back
                 continue
         except Exception as e:
             log("other character handling failed: %s" % e)
         if peek:
-            pyautogui.press("f6")                            # quest list back
-            sleep_checked(1.0)
-            log("quest mode: F6 -> quest list is back")
+            ok_q = show_quest(win)                           # quest list back
+            log("quest mode: F6 -> quest list is back" if ok_q else "quest mode: F6 -> could not confirm that the quest list is back")
             img = shot(win)
             try:
                 import revive as _rv
@@ -879,15 +912,13 @@ def hunt_only(cfg):
         if cfg.get("quest_mode"):
             # the quest list hides the character panel: F9 shows it, the character in front NOW becomes the "main" one when the
             # user pressed the start button (not after an automatic restart), F6 brings the quest list back
-            pyautogui.press("f9")
-            sleep_checked(1.2)
+            show_companion(win)
             if cfg.get("fresh_start"):
                 revive.learn_main(win, log, force=True)
                 log("quest mode: the character in front at start is the one to keep (main or sub)")
             else:
                 revive.learn_main(win, log)
-            pyautogui.press("f6")
-            sleep_checked(1.0)
+            show_quest(win)
         else:
             revive.learn_main(win, log)          # first time only: remember how the MAIN character looks
             revive.ensure_main(win, log, hud_present)
