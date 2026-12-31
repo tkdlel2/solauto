@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "30"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "31"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -401,6 +401,7 @@ class App:
         self._deadline_override = None
         self.restart_n = 0
         self.hunt_mode = None                      # "run" / "here" while a hunt-only job runs
+        self.upd_state = ("확인중", time.time())      # shown left of the banner on the small bar: 최신 / 누락 / 실패
         self._user_stop = False                    # the user pressed stop / Delete
         self._rehunt = None                        # an update replaced job code: restart the job with this mode
         self._sub_wait = None                      # {"mode", "until"}: paused on purpose so the user can check the sub character
@@ -758,8 +759,12 @@ class App:
                 m = tk.Toplevel(self.root)
                 m.title("솔 자동화 (작게)")
                 m.resizable(False, False)
-                self.banner = tk.Label(m, text="■ 정지됨", font=("맑은 고딕", 34, "bold"), bg="#b71c1c", fg="white", pady=6)
-                self.banner.pack(fill="x", padx=6, pady=(6, 0))
+                topf = tk.Frame(m)
+                topf.pack(fill="x", padx=6, pady=(6, 0))
+                self.upd_box = tk.Label(topf, text="확인중", font=("맑은 고딕", 15, "bold"), bg="#757575", fg="white", width=6, justify="center")
+                self.upd_box.pack(side="left", fill="y", padx=(0, 4))
+                self.banner = tk.Label(topf, text="■ 정지됨", font=("맑은 고딕", 34, "bold"), bg="#b71c1c", fg="white", pady=6)
+                self.banner.pack(side="left", fill="x", expand=True)
                 self.banner_sub = tk.Label(m, text="", font=("맑은 고딕", 13, "bold"), bg="#b71c1c", fg="white")
                 self.banner_sub.pack(fill="x", padx=6, pady=(0, 2))
                 self.panel_img = tk.Label(m, bg="#111111")
@@ -834,6 +839,14 @@ class App:
                     return
             try:
                 self.sub_btn.config(text="👁 부캐 확인 (5분 쉬기)", bg="#1565c0")
+            except Exception:
+                pass
+            try:
+                st, ts = self.upd_state
+                col_u = {"최신": "#2e7d32", "누락": "#c62828", "실패": "#ef6c00"}.get(st, "#757575")
+                if st == "최신" and time.time() - ts > 900:           # no check for 15 minutes: do not claim "latest"
+                    st, col_u = "확인지연", "#ef6c00"
+                self.upd_box.config(text="%s\n%s" % (st, time.strftime("%H:%M", time.localtime(ts))), bg=col_u)
             except Exception:
                 pass
             hm = getattr(self, "hunt_mode", None)
@@ -1147,10 +1160,15 @@ class App:
         changed, err = url_check(url)
         if err:
             self.ulog("auto update: " + err)
+            self.upd_state = ("실패", time.time())
             return None
         if not changed:
+            self.upd_state = ("최신", time.time())
             return None
+        self.upd_state = ("누락", time.time())
         done, bad = url_apply(url, changed)
+        if not bad:
+            self.upd_state = ("최신", time.time())
         self.last_done = list(done)
         self.ulog("auto update: %d file(s) updated%s" % (len(done), (" / failed: " + ", ".join(bad)) if bad else ""))
         self.set_status("자동 업데이트 완료: %d개%s" % (len(done), (" / 실패 %d개" % len(bad)) if bad else ""))
@@ -1176,6 +1194,7 @@ class App:
                 if err:
                     msg = "다운로드 실패: " + err
                 elif not changed:
+                    self.upd_state = ("최신", time.time())
                     msg = "이미 최신입니다 (받을 파일 없음)"
                 else:
                     done, bad = url_apply(url, changed)
