@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "34"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "35"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -391,6 +391,7 @@ class App:
         self.v_enh_lv = tk.IntVar(value=int(s.get("enh_lv", 5) or 5))
         self.v_enh_cnt = tk.IntVar(value=int(s.get("enh_cnt", 1) or 1))
         self.v_quest_row = tk.IntVar(value=int(s.get("quest_row", 1) or 1))
+        self.v_main_fixed = tk.BooleanVar(value=bool(s.get("main_fixed", False)))
         self.v_hunt_lo = tk.StringVar(value=str(s.get("hunt_min", "3")))
         self.v_hunt_hi = tk.StringVar(value=str(s.get("hunt_max", "5")))
         _sg = [x for x in str(s.get("sub_ground47", "47")).replace("번", " ").replace(",", " ").split() if x.isdigit()]
@@ -691,7 +692,8 @@ class App:
                 self.status.set("게임 창을 못 찾았어요")
                 return
             revive.learn_main(w, lambda t: self.ulog(t), force=True)
-            self.status.set("지금 앞에 있는 캐릭터를 메인으로 기억했어요")
+            self.v_main_fixed.set(True)
+            self.status.set("지금 앞에 있는 캐릭터를 메인으로 기억하고 고정했어요 (어떤 캐릭터에서 시작해도 이 캐릭터로 돌아가요)")
         except Exception as e:
             self.status.set("메인 캐릭터 기억 실패: %s" % e)
 
@@ -797,6 +799,12 @@ class App:
                 self.sub_btn.pack(fill="x", padx=9, pady=(0, 4))
                 tk.Label(m, textvariable=self.status, font=("맑은 고딕", 11, "bold"), anchor="w", justify="left",
                          wraplength=520).pack(fill="x", padx=10, pady=(0, 6))
+                mf = tk.Frame(m)
+                mf.pack(fill="x", padx=9, pady=(0, 4))
+                tk.Checkbutton(mf, text="🔒 메인 고정", variable=self.v_main_fixed, font=("맑은 고딕", 11, "bold"),
+                               command=self.save).pack(side="left")
+                tk.Button(mf, text="★ 지금 캐릭터 = 메인", font=("맑은 고딕", 11, "bold"), bg="#6a1b9a", fg="white",
+                          command=self.learn_main_now).pack(side="left", fill="x", expand=True, padx=(8, 0))
                 lf = tk.Frame(m)
                 lf.pack(fill="x", padx=9, pady=(0, 8))
                 tk.Button(lf, text="📤 로그 보내기 (Claude가 확인)", font=("맑은 고딕", 11, "bold"), bg="#00897b", fg="white",
@@ -1386,6 +1394,7 @@ class App:
         ttk.Button(hr, text="▶ 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "run")).pack(side="left", ipadx=24, ipady=8)
         ttk.Button(hr, text="▶ 지금 이 사냥터에서 바로 시작", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "here")).pack(side="left", padx=(10, 0), ipadx=10, ipady=8)
         ttk.Button(hr, text="★ 지금 캐릭터를 메인으로 기억", command=self.learn_main_now).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
+        ttk.Checkbutton(hr, text="🔒 메인 고정 (어떤 캐릭터에서 시작해도 기억한 메인으로)", variable=self.v_main_fixed).pack(side="left", padx=(10, 0))
         ttk.Button(hr, text="▶ 여기서 수집 (비각인/각인)", command=lambda: self.run_test(self.tlog_h, self._job_hunt, "collect")).pack(side="left", padx=(10, 0), ipadx=6, ipady=8)
         tk.Label(hr, text="퀘스트 줄:", font=("맑은 고딕", 10, "bold")).pack(side="left", padx=(14, 2))
         for _n in (1, 2, 3):
@@ -1578,6 +1587,7 @@ class App:
         c["start_here"] = mode in ("here", "collect", "quest")
         c["quest_mode"] = (mode == "quest")
         c["quest_row"] = int(self.v_quest_row.get())
+        c["main_fixed"] = bool(self.v_main_fixed.get())
         c["collect_here"] = (mode in ("collect", "tour"))
         c["tour_on"] = (mode == "tour")           # True: do not walk anywhere first, hunt right where the character stands
         A.main("hunt", None, c)
@@ -1874,7 +1884,7 @@ class App:
                            "lv_norm": int(self.v_lvn.get()), "lv_pri2": int(self.v_lvp.get()), "unstar_high": bool(self.v_unstar.get()),
                            "exe_name": self.exe_name, "heal_on": bool(self.v_heal_on.get()), "heal_pct5070": self.v_heal_pct.get(), "heal_presses": self.v_heal_n.get(),
                            "return_grounds47": self.v_ret_grounds.get(), "hunt_min": self.v_hunt_lo.get(), "hunt_max": self.v_hunt_hi.get(),
-                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "quest_row": int(self.v_quest_row.get()), "sub_ground47": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
+                           "tour_a": self.v_tour_a.get(), "tour_b": self.v_tour_b.get(), "tour_min": self.v_tour_min.get(), "tour_max": self.v_tour_max.get(), "enh_lv": int(self.v_enh_lv.get()), "enh_cnt": int(self.v_enh_cnt.get()), "quest_row": int(self.v_quest_row.get()), "main_fixed": bool(self.v_main_fixed.get()), "sub_ground47": self.v_sub_ground.get(), "farm_grounds": self.v_farm_text.get(), "nine_low_man": self.v_low_man.get(), "nine_target_man": self.v_tgt_man.get(),
                            "farm_dis": bool(self.v_farm_dis.get())}, f)
         except Exception:
             pass

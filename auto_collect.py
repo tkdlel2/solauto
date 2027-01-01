@@ -981,14 +981,20 @@ def hunt_only(cfg):
             # the quest list hides the character panel: F9 shows it, the character in front NOW becomes the "main" one when the
             # user pressed the start button (not after an automatic restart), F6 brings the quest list back
             show_companion(win)
-            if cfg.get("fresh_start"):
+            if cfg.get("main_fixed") and os.path.exists(revive.MAIN_FILE):
+                log("quest mode: main character is FIXED (checkbox) -> bringing it in front if needed")
+                revive.ensure_main(win, log, lambda im: True)
+            elif cfg.get("fresh_start"):
                 revive.learn_main(win, log, force=True)
                 log("quest mode: the character in front at start is the one to keep (main or sub)")
             else:
                 revive.learn_main(win, log)
             show_quest(win)
         else:
-            if cfg.get("fresh_start"):           # the user pressed the start button: the character in front NOW is the one to keep (main or sub)
+            if cfg.get("main_fixed") and os.path.exists(revive.MAIN_FILE):
+                log("main character is FIXED (checkbox) -> bringing it in front if needed")
+                revive.ensure_main(win, log, hud_present)
+            elif cfg.get("fresh_start"):           # the user pressed the start button: the character in front NOW is the one to keep (main or sub)
                 revive.learn_main(win, log, force=True)
                 log("the character in front at start is the one to keep (main or sub) -> no switching dance at start")
             else:
