@@ -16,6 +16,7 @@ from fav_cleanup import shot, click_n, NORM_W, NORM_H
 #   All positions are measured on the 1267x722 picture of the game window.
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ground_rows")   # next to this file (also inside ./code of the .exe)
+MINI_ARROW = (1231, 182)          # little arrow at the right edge that folds the minimap in / out
 MINIMAP = (1125, 172)             # clicking the minimap (top right) opens the world map
 TAB_REGION_INFO = (113, 164)
 TAB_FAVORITES = (232, 164)        # second tab: the favourites list (short, the grounds the user visits most)
@@ -237,8 +238,13 @@ def goto(win, n, walk=True):
     if not _map_really_open(win):                   # the map did not open (window/low-HP screen in the way): try once more, then give up quickly instead of ~300 useless scroll attempts
         click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
         if not _map_really_open(win):
-            log("goto %d: the world map did not open -> giving up (no scrolling)" % n)
-            return False
+            # the minimap may be folded away to the right edge: pull it out with its little arrow, then try again
+            log("goto %d: the world map did not open -> pulling the minimap out of the right edge" % n)
+            click_n(win, MINI_ARROW[0], MINI_ARROW[1], 1.2)
+            click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
+            if not _map_really_open(win):
+                log("goto %d: the world map did not open -> giving up (no scrolling)" % n)
+                return False
     MAP_VERIFIED[0] = True
     try:
         click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
