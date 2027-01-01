@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "37"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "38"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -1642,6 +1642,7 @@ class App:
             self._user_stop = True
             self._rehunt = None
             forget_last_job()
+            self.ulog("STOP: the stop button was pressed -> the hunt will not be continued by itself")
             STOP_FLAG.set()
             self.stop_event.set()
             self.status.set("모두 멈추는 중...")
@@ -1758,9 +1759,11 @@ class App:
         try:
             fn(arg)
             wd_why = "the job returned by itself"
+            self.ulog("JOB END: the job returned by itself (mode %s)" % (getattr(self, "hunt_mode", None),))
         except StopNow:
             print("\n=== Delete 키로 즉시 멈췄어요 ===")
             self.release_inputs()
+            self.ulog("JOB END: stopped by a stop request (user_stop=%s, rehunt=%s, sub_wait=%s, mode %s)" % (self._user_stop, bool(self._rehunt), bool(self._sub_wait), getattr(self, "hunt_mode", None)))
         except Exception:
             wd_why = "error: " + traceback.format_exc().strip().splitlines()[-1][:120]
             print("\n오류가 났어요 (이 내용을 보내 주세요):\n" + traceback.format_exc())
@@ -2124,6 +2127,7 @@ class App:
                         self._user_stop = True
                         self._rehunt = None
                         forget_last_job()
+                        self.ulog("STOP: the Delete key was pressed -> the hunt will not be continued by itself")
                         STOP_FLAG.set()
                         self.stop_event.set()
                         self.set_status("Delete 키 눌림 - 모두 멈추는 중...")
