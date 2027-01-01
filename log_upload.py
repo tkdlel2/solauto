@@ -184,6 +184,11 @@ def _loop():
                         pass
                     if last_n is None:
                         last_n = n
+                elif time.time() - last_up > 1800:
+                    # heartbeat: the log did not change for 30 min (idle / stopped hunt) -> still refresh the upload time,
+                    # so 'program alive but idle' can be told apart from 'computer off / program dead'
+                    if upload_once() == "ok":
+                        last_up = time.time()
         except Exception:
             pass
         time.sleep(60)
