@@ -28,7 +28,7 @@ def revive(win, log, limit=90):
 
 
 def window_open(img):
-    return TS.find(img, "restore_title.png", 0.8) is not None
+    return TS.find(img, "restore_title.png", 0.6) is not None      # open window scores ~0.85 on a quiet background, closed <= 0.47; a busy background lowers it
 
 
 def do_one(win, log):
@@ -72,12 +72,26 @@ def restore_penalty(win, log):
     if icon is None:
         log("restore: no death penalty icon (nothing to restore)")
         return True
-    click_n(win, icon[0], icon[1], 3.0)
-    if not window_open(shot(win)):
+    opened = False
+    for k in range(3):                               # a click is sometimes lost: click the icon again (only while the window is clearly not there)
+        click_n(win, icon[0], icon[1], 3.0)
+        if window_open(shot(win)):
+            opened = True
+            break
         time.sleep(2.0)
-        if not window_open(shot(win)):
+        if window_open(shot(win)):
+            opened = True
+            break
+        log("restore: window did not open (try %d)" % (k + 1))
+        ic2 = TS.find(shot(win), "restore_icon.png", 0.8)
+        if ic2 is None:
+            break                                    # the icon is gone: the window may be open and only not recognised -> carry on below
+        icon = ic2
+    if not opened:
+        if TS.find(shot(win), "restore_icon.png", 0.8) is not None:
             log("restore: window did not open")
             return False
+        log("restore: icon gone, trying the tabs anyway")
     for tab, label in (("tab_exp.png", "experience"), ("tab_item.png", "items")):
         t = TS.find(shot(win), tab, 0.7)
         if t is not None:
