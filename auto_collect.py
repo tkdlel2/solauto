@@ -964,10 +964,10 @@ def hunt_only(cfg):
         else:
             if cfg.get("fresh_start"):           # the user pressed the start button: the character in front NOW is the one to keep (main or sub)
                 revive.learn_main(win, log, force=True)
-                log("the character in front at start is the one to keep (main or sub)")
+                log("the character in front at start is the one to keep (main or sub) -> no switching dance at start")
             else:
                 revive.learn_main(win, log)      # first time only: remember how the MAIN character looks
-            revive.ensure_main(win, log, hud_present)
+                revive.ensure_main(win, log, hud_present)
     except Exception as e:
         log("main character check failed: %s" % e)
     if cfg.get("heal_on", True):
