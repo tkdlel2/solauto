@@ -277,6 +277,11 @@ def after_return(win, cfg):
         log("shop purchase of return scrolls: not built yet")
     except Exception as e:
         log("shop purchase failed: %s" % e)
+    try:
+        close_windows(win)
+        rest_in_town(win)
+    except Exception:
+        pass
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return pick_return_ground(cfg)
 
@@ -315,6 +320,10 @@ def companion_recover(win, cfg):
     import random
     gs = [int(x) for x in (cfg.get("sub_grounds") or []) if str(x).isdigit() and 1 <= int(x) <= 60] or [47]
     g = random.choice(gs)                          # the grounds chosen in the GUI for this (stronger) character
+    try:
+        rest_in_town(win, "other character: ")
+    except Exception:
+        pass
     log("other character: going to ground %d (random pick of %s)" % (g, gs))
     try:
         GN.log = log                                 # the map search messages (row found / not found) belong in bot_log too
@@ -337,6 +346,23 @@ def companion_recover(win, cfg):
         log("main character check failed: %s" % e)
     GUARD_QUIET_UNTIL[0] = time.time() + 20
     return True
+
+
+def rest_in_town(win, label=""):
+    """Never walk out to hunt with a nearly empty HP bar: wait in town until HP is back to 75% (at most 90 s)."""
+    t0 = time.time()
+    logged = False
+    while time.time() - t0 < 90:
+        try:
+            f = hp_fast(win)
+        except Exception:
+            return
+        if f is None or f >= 0.75:
+            return
+        if not logged:
+            log("%sHP %d%% is too low to go hunting -> resting in town first (until 75%%, up to 90 s)" % (label, int(f * 100)))
+            logged = True
+        sleep_checked(3.0)
 
 
 def pick_return_ground(cfg):

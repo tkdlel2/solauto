@@ -249,7 +249,7 @@ def ensure_main(win, log, hud_ok):
     img = shot(win)
     if not hud_ok(img):
         return True
-    if not os.path.exists(OTHER_FILE) and is_main(img) is True:
+    if False and not os.path.exists(OTHER_FILE) and is_main(img) is True:      # (disabled) the learning switch dance sometimes ended on the wrong character; the sub is learned when it is revived anyway
         # learn what the sub looks like once: switch over, take its picture, switch back
         if switch_character(win, log):
             time.sleep(2.5)
