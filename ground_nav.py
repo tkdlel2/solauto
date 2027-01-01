@@ -59,6 +59,15 @@ def _wheel(win, notches):
     time.sleep(0.9)
 
 
+def _map_really_open(win):
+    """False when the field HUD is still visible after clicking the minimap (= the full-screen map is not open)."""
+    try:
+        from auto_collect import hud_present
+        return not hud_present(shot(win))
+    except Exception:
+        return True
+
+
 def map_is_open(img):
     """World map: big title 'World map' top left is bright, the left list column has dark cards."""
     return True
@@ -220,6 +229,11 @@ def goto(win, n, walk=True):
         log("goto %d: no stored picture - run 'learn' first" % n)
         return False
     click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
+    if not _map_really_open(win):                   # the map did not open (window/low-HP screen in the way): try once more, then give up quickly instead of ~300 useless scroll attempts
+        click_n(win, MINIMAP[0], MINIMAP[1], 1.5)
+        if not _map_really_open(win):
+            log("goto %d: the world map did not open -> giving up (no scrolling)" % n)
+            return False
     click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
     if _search_tab(win, tpl, n, 40, walk):
         return True
