@@ -45,9 +45,14 @@ def log(t):
     print(t)
 
 
+MAP_VERIFIED = [False]        # set by goto() once the full-screen map was seen open (the HUD check flickers on some PCs)
+
+
 def _wheel(win, notches):
     """notches > 0 : list moves down (to higher numbers)."""
     try:
+        if MAP_VERIFIED[0]:
+            raise ImportError("map verified open")
         from auto_collect import hud_present
         if hud_present(shot(win)):                        # field HUD visible = the full-screen map is not open: a wheel would zoom the camera
             log("world map is not open -> not scrolling")
@@ -234,16 +239,20 @@ def goto(win, n, walk=True):
         if not _map_really_open(win):
             log("goto %d: the world map did not open -> giving up (no scrolling)" % n)
             return False
-    click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
-    if _search_tab(win, tpl, n, 40, walk):
-        return True
-    log("goto %d: not in the favourites -> searching the region list" % n)
-    click_n(win, TAB_REGION_INFO[0], TAB_REGION_INFO[1], 0.9)
-    if _search_tab(win, tpl, n, 60, walk):
-        return True
-    log("goto %d: row not found" % n)
-    close_map(win)
-    return False
+    MAP_VERIFIED[0] = True
+    try:
+        click_n(win, TAB_FAVORITES[0], TAB_FAVORITES[1], 0.9)
+        if _search_tab(win, tpl, n, 40, walk):
+            return True
+        log("goto %d: not in the favourites -> searching the region list" % n)
+        click_n(win, TAB_REGION_INFO[0], TAB_REGION_INFO[1], 0.9)
+        if _search_tab(win, tpl, n, 60, walk):
+            return True
+        log("goto %d: row not found" % n)
+        close_map(win)
+        return False
+    finally:
+        MAP_VERIFIED[0] = False
 
 
 def main(mode="learn", arg=None):
