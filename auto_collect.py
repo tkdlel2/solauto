@@ -281,6 +281,9 @@ def after_return(win, cfg):
     return pick_return_ground(cfg)
 
 
+OTHER_SKIP_UNTIL = [0.0]
+
+
 def companion_recover(win, cfg):
     """The other character of the account is dead: switch to it, revive + restore, buy scrolls, send it hunting, switch back."""
     import revive
@@ -313,6 +316,10 @@ def companion_recover(win, cfg):
     gs = [int(x) for x in (cfg.get("sub_grounds") or []) if str(x).isdigit() and 1 <= int(x) <= 60] or [47]
     g = random.choice(gs)                          # the grounds chosen in the GUI for this (stronger) character
     log("other character: going to ground %d (random pick of %s)" % (g, gs))
+    try:
+        GN.log = log                                 # the map search messages (row found / not found) belong in bot_log too
+    except Exception:
+        pass
     if GN.goto(win, g):
         time.sleep(2.0)
         import autohunt                      # death stopped the auto hunting: start it again (Y + banner check)
@@ -320,7 +327,8 @@ def companion_recover(win, cfg):
         log("other character: auto hunting started on ground %d" % g)
         time.sleep(3.0)
     else:
-        log("other character: could not walk to ground %d" % g)
+        log("other character: could not walk to ground %d -> not checking the other character again for 20 min (it stands 'waiting', not dead)" % g)
+        OTHER_SKIP_UNTIL[0] = time.time() + 1200
     revive.switch_character(win, log)         # back to the original character
     try:
         time.sleep(2.0)
@@ -406,7 +414,7 @@ def watch(win, seconds, label):
             log("main character check failed: %s" % e)
         try:
             import revive
-            if run_checks and hud_present(img) and revive.companion_dead(img):
+            if run_checks and time.time() >= OTHER_SKIP_UNTIL[0] and hud_present(img) and revive.companion_dead(img):
                 companion_recover(win, CFG)
                 AH["next"] = time.time() + 60
                 if CFG.get("quest_mode"):
