@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "38"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "39"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -684,8 +684,19 @@ class App:
                         self.run_test(self.tlog_h, self._job_hunt, lm)
                         self.root.after(300000, self.idle_update)
                         return
-                except Exception:
-                    pass
+                    if time.time() - getattr(self, "_idle_why_t", 0) > 1800:
+                        self._idle_why_t = time.time()
+                        self.ulog("idle: nothing runs and the safety net did not start it (last job '%s'; user_stop=%s; sub_wait=%s; boot=%s)" % (
+                            lm, self._user_stop, bool(getattr(self, "_sub_wait", None)), "--boot" in sys.argv))
+                except Exception as e:
+                    # diagnosis (v39): say why the safety net did not start anything (at most every 30 min)
+                    try:
+                        if time.time() - getattr(self, "_idle_why_t", 0) > 1800:
+                            self._idle_why_t = time.time()
+                            self.ulog("idle: nothing runs and the safety net did not start it (last_job.json: %s; user_stop=%s; sub_wait=%s; boot=%s)" % (
+                                "unreadable/missing (%s)" % type(e).__name__, self._user_stop, bool(getattr(self, "_sub_wait", None)), "--boot" in sys.argv))
+                    except Exception:
+                        pass
                 if self.ensure_numbered_exe():
                     return
                 if self.auto_update() == "restart":
@@ -1106,8 +1117,8 @@ class App:
                     self.ulog("resume: no job in the restart note, but last_job.json says '%s' ran and was not stopped -> continuing it" % lm)
                     d = dict(d or {})
                     d["hunt"] = lm
-            except Exception:
-                pass
+            except Exception as e:
+                self.ulog("resume: no job in the restart note and last_job.json could not be read (%s) -> nothing to continue" % type(e).__name__)
         if d and d.get("hunt") and not self.running:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
             self.ulog("START REASON: the program was restarted by an update while a hunt ran -> continuing it (%s)" % d.get("hunt"))
