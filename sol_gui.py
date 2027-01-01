@@ -1082,6 +1082,18 @@ class App:
         d, self.resume = self.resume, None
         if not d:
             self.ulog("resume: nothing to continue after start (no usable restart note)")
+        if not (d and (d.get("hunt") or d.get("loop"))) and not self.running and "--boot" not in sys.argv:
+            # the restart note was lost or carried no job (chained restarts) but a hunt was running and the user never pressed stop
+            try:
+                with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
+                    lj = json.load(f)
+                lm = lj.get("hunt")
+                if isinstance(lm, str) and lm:
+                    self.ulog("resume: no job in the restart note, but last_job.json says '%s' ran and was not stopped -> continuing it" % lm)
+                    d = dict(d or {})
+                    d["hunt"] = lm
+            except Exception:
+                pass
         if d and d.get("hunt") and not self.running:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
             self.ulog("START REASON: the program was restarted by an update while a hunt ran -> continuing it (%s)" % d.get("hunt"))
