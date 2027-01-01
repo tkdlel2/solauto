@@ -73,6 +73,38 @@ def _api(method, path, token, body=None):
         return json.loads(r.read().decode())
 
 
+import threading as _th
+_LOCK = _th.Lock()
+
+
+def _put_retry(path, tok, body):
+    """PUT with the current sha; a 409 ('is at X but expected Y') means another upload changed the file in between -> fetch the sha again and retry."""
+    last = None
+    for _ in range(4):
+        sha = None
+        try:
+            sha = _api("GET", path, tok).get("sha")
+        except urllib.error.HTTPError as e:
+            if e.code not in (404, 409):
+                return "http %s" % e.code
+        b = dict(body)
+        if sha:
+            b["sha"] = sha
+        try:
+            _api("PUT", path, tok, b)
+            return "ok"
+        except urllib.error.HTTPError as e:
+            try:
+                msg = e.read().decode("utf-8", "ignore")[:150]
+            except Exception:
+                msg = ""
+            last = "http %s %s" % (e.code, msg)
+            if e.code not in (409, 422):
+                return last
+            time.sleep(1.5)
+    return last
+
+
 def upload_shot():
     """The latest picture of the GAME window only (never the whole desktop) -> logs/<pc>.jpg"""
     tok = get_token()
@@ -92,17 +124,9 @@ def upload_shot():
         bio = io.BytesIO()
         im.save(bio, "JPEG", quality=70)
         path = "logs/%s.jpg" % pc_id()
-        sha = None
-        try:
-            sha = _api("GET", path, tok).get("sha")
-        except urllib.error.HTTPError as e:
-            if e.code not in (404, 409):
-                return "http %s" % e.code
         body = {"message": "shot " + pc_id(), "content": base64.b64encode(bio.getvalue()).decode()}
-        if sha:
-            body["sha"] = sha
-        _api("PUT", path, tok, body)
-        return "ok"
+        with _LOCK:
+            return _put_retry(path, tok, body)
     except Exception as e:
         return "shot failed: %r" % (e,)
 
@@ -123,24 +147,9 @@ def upload_once():
     head = "# %s | uploaded %s | lines %d\n" % (pc_id(), time.strftime("%Y-%m-%d %H:%M:%S"), len(lines))
     data = _clean(head + "\n".join(lines) + "\n")
     path = "logs/%s.txt" % pc_id()
-    sha = None
-    try:
-        sha = _api("GET", path, tok).get("sha")
-    except urllib.error.HTTPError as e:
-        if e.code not in (404, 409):          # 409 = the log repository is still empty (no file yet)
-            return "http %s" % e.code
     body = {"message": "log " + pc_id(), "content": base64.b64encode(data.encode("utf-8")).decode()}
-    if sha:
-        body["sha"] = sha
-    try:
-        _api("PUT", path, tok, body)
-    except urllib.error.HTTPError as e:
-        try:
-            msg = e.read().decode("utf-8", "ignore")[:150]
-        except Exception:
-            msg = ""
-        return "http %s %s" % (e.code, msg)
-    return "ok"
+    with _LOCK:
+        return _put_retry(path, tok, body)
 
 
 def _loop():
