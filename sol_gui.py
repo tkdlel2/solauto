@@ -1071,13 +1071,17 @@ class App:
             os.remove(RESUME_FILE)
         except Exception:
             return None
-        if time.time() - float(d.get("ts", 0)) > 180:
+        age = time.time() - float(d.get("ts", 0))
+        if age > 900:                                   # (was 180 s: a slow PC could start later than that and lose the hunt)
+            self.ulog("resume: the restart note is %d s old -> NOT continuing the job" % int(age))
             return None
         self.restart_n = int(d.get("n", 1))
         return d
 
     def maybe_resume(self):
         d, self.resume = self.resume, None
+        if not d:
+            self.ulog("resume: nothing to continue after start (no usable restart note)")
         if d and d.get("hunt") and not self.running:
             self.status.set("업데이트 후 다시 켜졌어요 - 사냥을 이어서 시작합니다")
             self.ulog("START REASON: the program was restarted by an update while a hunt ran -> continuing it (%s)" % d.get("hunt"))
@@ -1230,6 +1234,11 @@ class App:
 
     def restart_app(self, resume_loop=False, deadline=None, exe=None, hunt=None):
         """Start a fresh copy of this program, then close this one."""
+        pend = getattr(self, "resume", None)
+        if pend and not hunt and not resume_loop:       # restarted again before the job was continued: pass the note on
+            hunt = pend.get("hunt")
+            resume_loop = bool(pend.get("loop"))
+            deadline = deadline or pend.get("deadline")
         try:
             with open(RESUME_FILE, "w", encoding="utf-8") as f:
                 json.dump({"ts": time.time(), "loop": bool(resume_loop), "deadline": deadline, "hunt": hunt, "v": 2, "n": self.restart_n + 1}, f)
