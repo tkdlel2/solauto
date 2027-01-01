@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "39"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "40"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -169,6 +169,52 @@ def forget_last_job():
         os.remove(LAST_JOB_FILE)
     except Exception:
         pass
+
+
+def recover_last_job_from_log(max_age_h=12):
+    """last_job.json is missing (the hunt was started by an older program version that never wrote it). If bot_log.txt shows a hunt
+    started within the last hours and no STOP line after it, the user never stopped it -> write last_job.json again so that the
+    resume / safety net can continue it (v40: PC1-9 stayed idle for hours after update restarts)."""
+    try:
+        if os.path.exists(LAST_JOB_FILE):
+            return None
+        size = os.path.getsize(LOG)
+        with open(LOG, "rb") as f:
+            f.seek(max(0, size - 600000))
+            data = f.read().decode("utf-8", "replace")
+        mode, when, stopped = None, None, False
+        for line in data.splitlines():
+            m = re.match(r"\[(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\] (.*)", line)
+            if not m:
+                continue
+            txt = m.group(6)
+            if txt.startswith("JOB MODE: "):
+                mm = re.match(r"JOB MODE: (\w+) ", txt)
+                if mm:
+                    mode, stopped = mm.group(1), False
+                    when = tuple(int(x) for x in m.groups()[:5])
+            elif txt.startswith("STOP: "):
+                stopped = True
+        if not mode or stopped or mode not in ("run", "here", "collect", "tour", "quest"):
+            return None
+        now = time.time()
+        lt = time.localtime(now)
+        ts = time.mktime((lt.tm_year, when[0], when[1], when[2], when[3], when[4], 0, 0, -1))
+        if ts > now + 86400:
+            ts = time.mktime((lt.tm_year - 1, when[0], when[1], when[2], when[3], when[4], 0, 0, -1))
+        if now - ts > max_age_h * 3600 or ts > now + 300:
+            return None
+        with open(LAST_JOB_FILE, "w", encoding="utf-8") as f:
+            json.dump({"hunt": mode, "ts": now, "from_log": True}, f)
+        try:
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write("[%s] last_job.json was missing -> restored '%s' from the log (hunt started %d min ago, no stop since)\n" % (
+                    time.strftime("%m-%d %H:%M:%S"), mode, int((now - ts) / 60)))
+        except Exception:
+            pass
+        return mode
+    except Exception:
+        return None
 
 
 def load_cfg():
@@ -675,6 +721,8 @@ class App:
                 # safety net: nothing runs, but the user never pressed stop (last_job.json still exists) -> the hunt died or was
                 # lost in an update restart: continue it now (this is what left every PC idle for hours)
                 try:
+                    if not self._user_stop and "--boot" not in sys.argv:
+                        recover_last_job_from_log()
                     with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
                         lj = json.load(f)
                     lm = lj.get("hunt")
@@ -1110,6 +1158,8 @@ class App:
         if not (d and (d.get("hunt") or d.get("loop"))) and not self.running and "--boot" not in sys.argv:
             # the restart note was lost or carried no job (chained restarts) but a hunt was running and the user never pressed stop
             try:
+                if not getattr(self, "_user_stop", False):
+                    recover_last_job_from_log()
                 with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
                     lj = json.load(f)
                 lm = lj.get("hunt")
