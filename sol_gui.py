@@ -136,7 +136,7 @@ _install_sleep_hook()
 MODULES = ["helpdesk", "register_all", "nav_test", "enhance_once",
            "enhance_loop", "dismantle_once", "revive", "round_runner"]
 CONFIG = os.path.join(BASE, "config.json")
-GUI_VERSION = "36"            # bump = every running control window restarts itself through the auto update
+GUI_VERSION = "37"            # bump = every running control window restarts itself through the auto update
 LOG = os.path.join(BASE, "bot_log.txt")
 UI_SETTINGS = os.path.join(BASE, "gui_settings.json")
 RESUME_FILE = os.path.join(BASE, "resume_after_restart.json")
@@ -672,6 +672,20 @@ class App:
                     STOP_FLAG.set()
                     self.stop_event.set()
             elif self.v_auto.get() and not self.running and not self.test_busy:
+                # safety net: nothing runs, but the user never pressed stop (last_job.json still exists) -> the hunt died or was
+                # lost in an update restart: continue it now (this is what left every PC idle for hours)
+                try:
+                    with open(LAST_JOB_FILE, "r", encoding="utf-8") as f:
+                        lj = json.load(f)
+                    lm = lj.get("hunt")
+                    if isinstance(lm, str) and lm and "--boot" not in sys.argv and not self._user_stop and not getattr(self, "_sub_wait", False):
+                        self.ulog("START REASON: safety net - nothing was running but the user never pressed stop (last job '%s') -> continuing it" % lm)
+                        self.status.set("멈춰 있어서 사냥을 다시 시작합니다")
+                        self.run_test(self.tlog_h, self._job_hunt, lm)
+                        self.root.after(300000, self.idle_update)
+                        return
+                except Exception:
+                    pass
                 if self.ensure_numbered_exe():
                     return
                 if self.auto_update() == "restart":
