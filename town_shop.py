@@ -90,6 +90,12 @@ def open_shop(win, log):
             if shop_open(shot(win)):
                 return True
         log("shop: did not open after walking (attempt %d)" % (attempt + 1))
+        try:                                       # diagnosis: send the picture of this moment so the reason can be seen
+            import log_upload
+            log_upload.upload_shot()
+            log("shop: picture of the stuck moment uploaded")
+        except Exception:
+            pass
     return False
 
 
