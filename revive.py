@@ -116,7 +116,7 @@ def recover(win, log):
     log("the character died -> reviving")
     try:                                             # the HP guard must not click the scroll slot while the revive / restore windows are open
         import auto_collect as _ac
-        _ac.GUARD_QUIET_UNTIL[0] = time.time() + 120
+        _ac.GUARD_QUIET_UNTIL[0] = max(_ac.GUARD_QUIET_UNTIL[0], time.time() + 120)     # never shorten a longer quiet window (companion_recover sets 600 s)
     except Exception:
         pass
     if not revive(win, log):

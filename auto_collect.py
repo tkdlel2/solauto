@@ -349,7 +349,10 @@ def _companion_recover_inner(win, cfg):
     else:
         log("other character: could not walk to ground %d -> not checking the other character again for 20 min (it stands 'waiting', not dead)" % g)
         OTHER_SKIP_UNTIL[0] = time.time() + 1200
-    revive.switch_character(win, log)         # back to the original character
+    for _k in range(3):                       # back to the original character (button not found = nothing clicked, so a retry is safe; PC4 stayed on the wrong character for 45 min)
+        if revive.switch_character(win, log):
+            break
+        time.sleep(4.0)
     try:
         time.sleep(2.0)
         revive.ensure_main(win, log, hud_present)
