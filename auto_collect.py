@@ -466,6 +466,8 @@ def watch(win, seconds, label):
             rg = nine_range(win)
             if rg is not None:
                 AH["same"] = AH["same"] + 1 if rg == AH["last"] else 0
+                if rg != AH["last"]:
+                    AH["nine_change_t"] = time.time()            # the Nine moves = the character hunts = it is alive
                 AH["last"] = rg
                 if AH["same"] >= 2:                              # same Nine for ~2 minutes -> auto hunting (Y) is probably off
                     if CFG.get("quest_mode"):
@@ -501,6 +503,15 @@ def watch(win, seconds, label):
             dead_n = 0
         low_n = low_n + 1 if f < LOW_HP else 0
         if dead_n >= 3:
+            if time.time() - AH.get("nine_change_t", 0) < 180:      # the Nine is still changing -> alive and hunting: the HP bar reading is wrong, not "dead"
+                if time.time() - AH.get("false_dead_log", 0) > 1800:
+                    AH["false_dead_log"] = time.time()
+                    x0_, y0_, x1_, y1_ = HP_BAR
+                    log("HP bar reads empty but the Nine is still changing -> the character is alive, ignoring the HP reading (band mean %.0f)"
+                        % float(img[y0_:y1_, x0_:x1_].mean()))
+                dead_n = 0
+                low_n = 0
+                continue
             return "dead"
         if low_n >= 3:
             return "low"
