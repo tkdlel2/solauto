@@ -1127,9 +1127,26 @@ def hunt_only(cfg):
                 sleep_checked(5)
                 continue
             if v == "dead":
-                log("hunt only: dead -> the death screen handler takes over")
-                sleep_checked(5)
-                continue
+                real_dead = True
+                try:
+                    import revive as _rv
+                    real_dead = bool(_rv.dead_screen(shot(win)))
+                except Exception:
+                    real_dead = True
+                if real_dead:
+                    AH["false_dead_n"] = 0
+                    log("hunt only: dead -> the death screen handler takes over")
+                    sleep_checked(5)
+                    continue
+                # no death screen: the HP bar reading is wrong (a quest-complete / level-up popup darkens it): do not loop here,
+                # go on with the normal checks below (dismantle round closes the popup); say it once per 30 minutes
+                AH["false_dead_n"] = AH.get("false_dead_n", 0) + 1
+                if time.time() - AH.get("false_dead_hunt_log", 0) > 1800:
+                    AH["false_dead_hunt_log"] = time.time()
+                    log("hunt only: HP bar reads empty but there is no death screen (popup over the HP bar?) -> not treating it as dead (%d in a row)" % AH["false_dead_n"])
+                if AH["false_dead_n"] >= 3:
+                    AH["false_dead_n"] = 0
+                    close_windows(win)
             if v == "stuck":
                 log("hunt only: the Nine did not change for 5 minutes -> going back to ground %d and hunting again" % g)
                 close_windows(win)
