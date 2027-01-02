@@ -290,6 +290,17 @@ OTHER_SKIP_UNTIL = [0.0]
 
 
 def companion_recover(win, cfg):
+    """Wrapper: keep the heal guard quiet for the whole recovery. The other character stands in town at 25-60% HP while it rests;
+    without this the guard read that low bar and clicked the return scroll 5 times in town (PC7/PC9/PC10: return click during the
+    sub's rest, then the shop / 'walk to ground' of the next step failed)."""
+    GUARD_QUIET_UNTIL[0] = time.time() + 600
+    try:
+        return _companion_recover_inner(win, cfg)
+    finally:
+        GUARD_QUIET_UNTIL[0] = time.time() + 20
+
+
+def _companion_recover_inner(win, cfg):
     """The other character of the account is dead: switch to it, revive + restore, buy scrolls, send it hunting, switch back."""
     import revive
     log("the other character is dead -> switching to it")
